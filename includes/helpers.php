@@ -7,6 +7,7 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . '/../config/config.php';
+require_once __DIR__ . '/profanity_filter.php';
 
 function e(?string $value): string
 {
@@ -68,6 +69,10 @@ function validate_recipient_name(string $name): ?string
     // Yalnızca harfler (Türkçe dahil), boşluk, tire, nokta ve kesme işaretine izin ver
     if (preg_match('/^[\p{L}\s\.\-\']+$/u', $name) !== 1) {
         return 'Ad soyad alanında yalnızca harf, boşluk, tire veya nokta kullanılabilir.';
+    }
+    $profanityError = check_recipient_profanity($name);
+    if ($profanityError !== null) {
+        return $profanityError;
     }
     return null;
 }

@@ -25,6 +25,57 @@ const DB_PATH = path.join(ROOT, 'database', 'genctek_sertifika.sqlite');
 const SCHEMA_PATH = path.join(ROOT, 'database', 'schema_sqlite.sql');
 const TEMPLATE_STORAGE_DIR = path.join(ROOT, 'storage', 'templates');
 const BRANDING_UPLOAD_DIR = path.join(ROOT, 'uploads', 'branding');
+const PROFANITY_RULES_PATH = path.join(ROOT, 'assets', 'data', 'profanity_rules.json');
+
+function trLowerProfanity(text) {
+    return String(text || '')
+        .replace(/İ/g, 'i').replace(/I/g, 'ı').replace(/Ş/g, 'ş').replace(/Ğ/g, 'ğ')
+        .replace(/Ü/g, 'ü').replace(/Ö/g, 'ö').replace(/Ç/g, 'ç').toLowerCase();
+}
+
+const PROFANITY_RULES = (() => {
+    try {
+        const raw = JSON.parse(fs.readFileSync(PROFANITY_RULES_PATH, 'utf8'));
+        return {
+            errorMessage: raw.error_message || 'Sertifika ad soyad alanında uygunsuz, küfür veya argo ifadeler kullanılamaz.',
+            exactSet: new Set((raw.exact_words || []).map((w) => trLowerProfanity(String(w).trim())).filter(Boolean)),
+            prefixes: (raw.word_prefixes || []).map((p) => trLowerProfanity(String(p).trim())).filter(Boolean),
+            contains: (raw.contains_substrings || []).map((s) => trLowerProfanity(String(s).trim())).filter(Boolean),
+            phrases: (raw.phrases || []).map((ph) => trLowerProfanity(String(ph)).replace(/\s+/g, ' ').trim()).filter(Boolean),
+        };
+    } catch (_) {
+        return { errorMessage: 'Uygunsuz ifade kullanılamaz.', exactSet: new Set(), prefixes: [], contains: [], phrases: [] };
+    }
+})();
+
+function checkRecipientProfanity(name) {
+    const lower = trLowerProfanity(name);
+    const spaced = lower.replace(/[^\p{L}]+/gu, ' ').trim();
+    if (!spaced) return null;
+    const collapsedPhrase = spaced.replace(/(\p{L})\1{2,}/gu, '$1');
+    for (const phrase of PROFANITY_RULES.phrases) {
+        const esc = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const re = new RegExp(`(?:^|\\s)${esc}(?:$|\\s)`, 'u');
+        if (re.test(spaced) || re.test(collapsedPhrase)) return PROFANITY_RULES.errorMessage;
+    }
+    const tokens = spaced.split(/\s+/).filter(Boolean);
+    const candidates = [...tokens];
+    let run = '';
+    for (const tok of tokens) {
+        if ([...tok].length === 1) run += tok;
+        else { if ([...run].length >= 2) candidates.push(run); run = ''; }
+    }
+    if ([...run].length >= 2) candidates.push(run);
+    for (const tok of candidates) {
+        const forms = new Set([tok, tok.replace(/(\p{L})\1{2,}/gu, '$1'), tok.replace(/(\p{L})\1+/gu, '$1')]);
+        for (const form of forms) {
+            if (PROFANITY_RULES.exactSet.has(form)) return PROFANITY_RULES.errorMessage;
+            for (const p of PROFANITY_RULES.prefixes) if (form.startsWith(p)) return PROFANITY_RULES.errorMessage;
+            for (const s of PROFANITY_RULES.contains) if (form.includes(s)) return PROFANITY_RULES.errorMessage;
+        }
+    }
+    return null;
+}
 
 const LOGIN_MAX_ATTEMPTS = 5;
 const LOGIN_WINDOW_SEC = 900;
@@ -733,6 +784,7 @@ const server = http.createServer(async (req, res) => {
                                 <label for="recipientNameInput" class="block text-xs font-bold uppercase tracking-wider text-[#414042] mb-2">Sertifikada Görünecek Ad Soyad</label>
                                 <input type="text" id="recipientNameInput" name="recipient_name" required minlength="3" maxlength="120" placeholder="Örn: Çağrı Işık veya İpek Şenöz"
                                        class="w-full px-4 py-3 rounded-lg border border-[#E4E4E5] bg-[#F6F6F7] text-[#414042] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C4161C]">
+                                <p id="recipientProfanityHint" class="hidden mt-1.5 text-xs font-semibold text-[#C4161C]"></p>
                             </div>
                             <div id="accessCodeWrapper" class="hidden md:col-span-4">
                                 <label for="eventAccessCodeInput" class="block text-xs font-bold uppercase tracking-wider text-[#414042] mb-2">Etkinlik Erişim Kodu</label>
@@ -765,6 +817,7 @@ const server = http.createServer(async (req, res) => {
                     ${kvkkBody}
                 </section>
             </section>
+            <script src="/assets/js/profanity-filter.js" defer></script>
             <script src="/assets/js/participant.js" defer></script>`;
             return sendHtml(res, 200, renderLayout({ title: 'Sertifika Oluştur', activeNav: 'home', branding, sessionData: sess, includeExportLibs: true, bodyHtml }));
         }
@@ -787,6 +840,7 @@ const server = http.createServer(async (req, res) => {
                     <div class="certificate-preview-frame"><canvas id="participantPreviewCanvas" class="certificate-preview-canvas"></canvas></div>
                 </div>
             </section>
+            <script src="/assets/js/profanity-filter.js" defer></script>
             <script src="/assets/js/participant.js" defer></script>`;
             return sendHtml(res, 200, renderLayout({ title: 'Sertifika İndir', activeNav: 'home', branding, sessionData: sess, includeExportLibs: true, bodyHtml }));
         }
@@ -1691,6 +1745,10 @@ const server = http.createServer(async (req, res) => {
             const name = String(body.recipient_name || '').trim().replace(/\s+/g, ' ');
             if (name.length < 3 || name.length > 120 || !/^[\p{L}\s.\-']+$/u.test(name)) {
                 return sendJson(res, 400, { success: false, error: 'Geçerli bir ad soyad giriniz.' });
+            }
+            const profanityErr = checkRecipientProfanity(name);
+            if (profanityErr) {
+                return sendJson(res, 400, { success: false, error: profanityErr });
             }
             const ev = db.prepare(`SELECT e.id AS event_id, e.code, e.title, e.issue_date, e.access_code, e.publish_start_at, e.publish_end_at, e.status, t.id AS template_id, t.orientation, t.file_type, t.storage_filename, t.layout_json, t.is_active AS tpl_active
                 FROM events e LEFT JOIN certificate_templates t ON t.id=e.template_id WHERE e.code=? LIMIT 1`).get(String(body.event_code || '').trim());

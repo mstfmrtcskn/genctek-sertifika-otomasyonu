@@ -98,6 +98,7 @@ $kvkkText  = trim((string) ($branding['kvkk_notice_text'] ?? ''));
                            maxlength="120"
                            placeholder="Örn: Çağrı Işık"
                            class="w-full px-4 py-3 rounded-lg border border-[#E4E4E5] bg-[#F6F6F7] text-[#414042] placeholder:text-[#6E6F71] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C4161C] transition">
+                    <p id="recipientProfanityHint" class="hidden mt-1.5 text-xs font-semibold text-[#C4161C]"></p>
                 </div>
 
                 <!-- Etkinliğe Özel Erişim Kodu (Yalnızca etkinlikte tanımlıysa görünür) -->
@@ -178,6 +179,7 @@ $kvkkText  = trim((string) ($branding['kvkk_notice_text'] ?? ''));
     </section>
 </section>
 
+<script src="<?= e(asset_url('js/profanity-filter.js')) ?>" defer></script>
 <script src="<?= e(asset_url('js/participant.js')) ?>" defer></script>
 
 <?php require_once __DIR__ . '/includes/footer.php'; ?>

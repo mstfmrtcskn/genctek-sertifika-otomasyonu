@@ -198,6 +198,30 @@
             syncAccessCodeVisibility(ev);
         });
 
+        // Küfür/argo sözlüğünü önceden yükle ve yazarken anlık uyar
+        window.GenctekProfanityFilter?.ensureLoaded?.();
+        const nameInput = $('recipientNameInput');
+        const profanityHint = $('recipientProfanityHint');
+        const updateProfanityState = () => {
+            const val = (nameInput?.value || '').trim();
+            const err = val && window.GenctekProfanityFilter ? window.GenctekProfanityFilter.check(val) : null;
+            if (profanityHint) {
+                profanityHint.textContent = err || '';
+                profanityHint.classList.toggle('hidden', !err);
+            }
+            if (nameInput) {
+                nameInput.classList.toggle('border-[#C4161C]', Boolean(err));
+                nameInput.classList.toggle('bg-[#FDF1F1]', Boolean(err));
+                nameInput.setCustomValidity(err || '');
+            }
+            const submitBtn = $('generateSubmitBtn');
+            if (submitBtn && state.publishedEvents.length > 0 && !state.submitting) {
+                submitBtn.disabled = Boolean(err);
+            }
+            return err;
+        };
+        nameInput?.addEventListener('input', updateProfanityState);
+
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
             if (state.submitting) return;
@@ -207,6 +231,18 @@
             const accessCode = ($('eventAccessCodeInput')?.value || '').trim();
             const activeEv = state.publishedEvents.find((ev) => ev.code === eventCode);
             if (!activeEv) return;
+
+            if (window.GenctekProfanityFilter) {
+                await window.GenctekProfanityFilter.ensureLoaded();
+                const profErr = updateProfanityState();
+                if (profErr) {
+                    const overflowBox = $('participantOverflowAlert');
+                    overflowBox.textContent = profErr;
+                    overflowBox.classList.remove('hidden');
+                    window.GenctekUI?.showToast(profErr, 'error');
+                    return;
+                }
+            }
 
             const engine = window.GenctekCertificateEngine;
             const prePlan = await engine.computeCertificatePlan({

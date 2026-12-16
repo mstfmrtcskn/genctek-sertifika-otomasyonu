@@ -1,0 +1,60 @@
+{
+  "version": "1.0.0",
+  "error_message": "Sertifika ad soyad alanında uygunsuz, küfür veya argo ifadeler kullanılamaz. Lütfen gerçek ad soyadınızı giriniz.",
+  "exact_words": [
+    "amk", "aq", "mk", "mq", "amq", "oç", "oc", "sg",
+    "sik", "göt", "got", "piç", "pic", "bok",
+    "mal", "salak", "aptal", "ahmak", "dangalak", "hıyar", "hiyar",
+    "gerizekalı", "gerizekali", "geri zekalı", "geri zekali",
+    "it", "köpek", "kopek", "pislik", "rezil", "lan", "ulan",
+    "puşt", "pust", "ibne", "gavat", "kaltak", "kahpe", "fahişe", "fahise",
+    "kevaşe", "kevase", "sürtük", "surtuk", "orospu", "orosbu",
+    "pezevenk", "pezeveng", "yavşak", "yavsak",
+    "şerefsiz", "serefsiz", "haysiyetsiz", "namussuz", "alçak", "alcak",
+    "yarrak", "yarak", "taşşak", "tassak", "taşak", "tasak",
+    "amcık", "amcik", "dalyarak", "dalyarrak",
+    "götveren", "gotveren", "götlek", "gotlek",
+    "züppe", "zuppe", "kodoş", "kodos", "lavuk", "dingil",
+    "sığır", "sigir", "öküz", "okuz", "eşek", "esek", "eşşek", "essek",
+    "penis", "vajina", "seks", "porno",
+    "fuck", "shit", "bitch", "asshole", "dick", "pussy", "bastard",
+    "cunt", "whore", "slut", "idiot", "moron", "cock", "faggot",
+    "nigger", "nigga", "wtf", "stfu", "motherfucker", "bullshit"
+  ],
+  "word_prefixes": [
+    "sik", "sktir", "sktr", "hassiktir", "hasiktir",
+    "orospu", "orosbu",
+    "amcık", "amcik", "amcığ", "amcig", "amına", "amina", "amını", "amini", "amınakoy", "aminakoy", "amkod",
+    "yarrak", "yarak", "yarağ", "yarag", "dalyarak", "dalyarrak",
+    "taşşak", "tassak", "taşak", "tasak", "taşağ", "tasag",
+    "götü", "gotu", "götün", "gotun", "götveren", "gotveren", "götlek", "gotlek", "götlük", "gotluk",
+    "piç", "picin", "piclik", "piçlik", "piçin",
+    "pezevenk", "pezeveng",
+    "yavşak", "yavsak", "yavşağ", "yavsag",
+    "kahpe", "fahişe", "fahise", "kevaşe", "kevase", "sürtük", "surtuk", "kaltak",
+    "ibne", "puşt", "pust", "gavat", "kodoş", "kodos",
+    "şerefsiz", "serefsiz", "haysiyetsiz", "namussuz",
+    "gerizekalı", "gerizekali", "salak", "aptal", "dangalak", "ahmak",
+    "koduğum", "kodugum", "koyayım", "koyayim", "koyim",
+    "boktan", "boklu", "boku",
+    "ananı", "anani", "bacını", "bacini", "avradını", "avradini", "sülaleni", "sulaleni",
+    "fuck", "shit", "bitch", "asshole", "bastard", "motherfuck", "bullshit"
+  ],
+  "contains_substrings": [
+    "orospu", "orosbu", "siktir", "hassiktir", "hasiktir",
+    "amcik", "amcık", "yarrak", "dalyarak", "dalyarrak",
+    "pezevenk", "pezeveng", "gotveren", "götveren",
+    "aminakoy", "amınakoy", "ananisik", "ananısik", "bacinisik", "bacınısik",
+    "yavsak", "yavşak", "gerizekali", "gerizekalı",
+    "serefsiz", "şerefsiz", "haysiyetsiz", "fahise", "fahişe",
+    "kevase", "kevaşe", "tassak", "taşşak",
+    "motherfuck", "asshole", "bullshit"
+  ],
+  "phrases": [
+    "orospu cocugu", "orospu çocuğu", "orospu cocuğu", "orospu çocugu",
+    "amina koy", "amına koy", "amına koyayım", "amina koyayim", "amina koyim", "amına koyim",
+    "anani sik", "ananı sik", "bacini sik", "bacını sik", "avradini sik", "avradını sik",
+    "siktir git", "got veren", "göt veren", "geri zekalı", "geri zekali",
+    "pic kurusu", "piç kurusu", "has siktir"
+  ]
+}
