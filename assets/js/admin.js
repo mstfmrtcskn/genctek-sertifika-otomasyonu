@@ -20,6 +20,14 @@
             total: 0,
             totalPages: 1,
         },
+        eventsMeta: {
+            page: 1,
+            perPage: 10,
+            sortBy: 'id',
+            sortDir: 'desc',
+            total: 0,
+            totalPages: 1,
+        },
         localFile: null,
         localFileBytes: null,
         localFileType: null,
@@ -441,22 +449,133 @@
         return `Bitiş: ${e}`;
     }
 
+    function buildEventsQueryString() {
+        const params = new URLSearchParams();
+        const q = ($('evSearchInput')?.value || '').trim();
+        const st = ($('evStatusFilter')?.value || '').trim();
+        if (q) params.set('q', q);
+        if (st) params.set('status_filter', st);
+        params.set('sort_by', state.eventsMeta.sortBy);
+        params.set('sort_dir', state.eventsMeta.sortDir);
+        params.set('page', String(state.eventsMeta.page));
+        params.set('per_page', String(state.eventsMeta.perPage));
+        return params.toString();
+    }
+
+    function updateEventSortHeaders() {
+        document.querySelectorAll('.ev-sort-btn').forEach((btn) => {
+            const col = btn.dataset.evSort;
+            const active = col === state.eventsMeta.sortBy;
+            btn.classList.toggle('text-[#C4161C]', active);
+            const icon = btn.querySelector('.ev-sort-icon');
+            if (icon) {
+                icon.textContent = active ? (state.eventsMeta.sortDir === 'asc' ? '↑' : '↓') : '↕';
+                icon.classList.toggle('opacity-40', !active);
+            }
+        });
+    }
+
+    function renderEventsPagination(pg) {
+        const rangeEl = $('evRangeInfo');
+        const btnHost = $('evPageButtons');
+        if (!pg) return;
+
+        state.eventsMeta.page = pg.page || 1;
+        state.eventsMeta.total = pg.total || 0;
+        state.eventsMeta.totalPages = pg.total_pages || 1;
+
+        if (rangeEl) {
+            rangeEl.textContent = pg.total > 0
+                ? `Toplam ${pg.total} etkinlikten ${pg.from}–${pg.to} arası gösteriliyor (Sayfa ${pg.page} / ${pg.total_pages})`
+                : 'Toplam 0 etkinlik';
+        }
+        if (!btnHost) return;
+        btnHost.innerHTML = '';
+
+        const makeBtn = (label, targetPage, disabled, active = false) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = label;
+            b.disabled = disabled;
+            b.dataset.evPage = String(targetPage);
+            b.className = active
+                ? 'px-2.5 py-1 rounded-md font-bold bg-[#C4161C] text-white'
+                : 'px-2.5 py-1 rounded-md font-semibold border border-[#E4E4E5] bg-white text-[#414042] hover:bg-[#FDF1F1] hover:text-[#8E1014] disabled:opacity-40 disabled:pointer-events-none';
+            if (!disabled && !active) {
+                b.addEventListener('click', () => {
+                    state.eventsMeta.page = targetPage;
+                    loadEvents();
+                });
+            }
+            return b;
+        };
+
+        const cur = pg.page;
+        const totalPages = pg.total_pages;
+        btnHost.appendChild(makeBtn('«', 1, cur <= 1));
+        btnHost.appendChild(makeBtn('‹ Önceki', Math.max(1, cur - 1), cur <= 1));
+
+        const pages = [];
+        const addP = (n) => { if (n >= 1 && n <= totalPages && !pages.includes(n)) pages.push(n); };
+        addP(1);
+        for (let p = cur - 2; p <= cur + 2; p++) addP(p);
+        addP(totalPages);
+        pages.sort((a, b) => a - b);
+
+        let last = 0;
+        pages.forEach((p) => {
+            if (last && p - last > 1) {
+                const dots = document.createElement('span');
+                dots.className = 'px-1 text-[#6E6F71]';
+                dots.textContent = '…';
+                btnHost.appendChild(dots);
+            }
+            btnHost.appendChild(makeBtn(String(p), p, false, p === cur));
+            last = p;
+        });
+
+        btnHost.appendChild(makeBtn('Sonraki ›', Math.min(totalPages, cur + 1), cur >= totalPages));
+        btnHost.appendChild(makeBtn('»', totalPages, cur >= totalPages));
+    }
+
     async function loadEvents() {
-        const res = await window.GenctekConfig.apiRequest('api/events.php');
+        updateEventSortHeaders();
+        const qs = buildEventsQueryString();
+        const res = await window.GenctekConfig.apiRequest(`api/events.php${qs ? '?' + qs : ''}`);
         const events = res.events || [];
         state.events = events;
+        if (res.sort) {
+            state.eventsMeta.sortBy = res.sort.sort_by || state.eventsMeta.sortBy;
+            state.eventsMeta.sortDir = res.sort.sort_dir || state.eventsMeta.sortDir;
+            updateEventSortHeaders();
+        }
+        renderEventsPagination(res.pagination || {
+            page: 1,
+            per_page: state.eventsMeta.perPage,
+            total: events.length,
+            total_pages: 1,
+            from: events.length ? 1 : 0,
+            to: events.length,
+        });
+
         const tbody = $('adminEventsTableBody');
         tbody.innerHTML = '';
 
-        // Raporlama sekmesindeki etkinlik filtresini senkronize et
+        // Raporlama sekmesindeki etkinlik filtresini tüm etkinliklerle senkronize et
         const repSelect = $('repEventFilter');
         if (repSelect) {
             const prevVal = repSelect.value;
+            const opts = res.event_options || events;
             repSelect.innerHTML = '<option value="">Tüm Etkinlikler</option>';
-            events.forEach((ev) => {
+            opts.forEach((ev) => {
                 repSelect.add(new Option(`${ev.title} (${ev.code})`, String(ev.id)));
             });
             repSelect.value = prevVal;
+        }
+
+        if (events.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="4" class="py-8 text-center text-[#6E6F71]">Seçili filtrelere uyan etkinlik bulunamadı.</td></tr>';
+            return;
         }
 
         const statusBadges = {
@@ -1057,6 +1176,47 @@
             } catch (err) {
                 window.GenctekUI.showToast(err.message, 'error');
             }
+        });
+
+        // Etkinlikler listesi arama, durum filtresi, sıralama ve sayfalama
+        let evSearchTimer = null;
+        $('evSearchInput')?.addEventListener('input', () => {
+            clearTimeout(evSearchTimer);
+            evSearchTimer = setTimeout(() => {
+                state.eventsMeta.page = 1;
+                loadEvents();
+            }, 250);
+        });
+        $('evSearchInput')?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                clearTimeout(evSearchTimer);
+                state.eventsMeta.page = 1;
+                loadEvents();
+            }
+        });
+        $('evStatusFilter')?.addEventListener('change', () => {
+            state.eventsMeta.page = 1;
+            loadEvents();
+        });
+        $('evPerPageSelect')?.addEventListener('change', (e) => {
+            state.eventsMeta.perPage = Number(e.target.value) || 10;
+            state.eventsMeta.page = 1;
+            loadEvents();
+        });
+        document.querySelectorAll('.ev-sort-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const col = btn.dataset.evSort;
+                if (!col) return;
+                if (state.eventsMeta.sortBy === col) {
+                    state.eventsMeta.sortDir = state.eventsMeta.sortDir === 'asc' ? 'desc' : 'asc';
+                } else {
+                    state.eventsMeta.sortBy = col;
+                    state.eventsMeta.sortDir = (col === 'issue_date' || col === 'generation_count') ? 'desc' : 'asc';
+                }
+                state.eventsMeta.page = 1;
+                loadEvents();
+            });
         });
 
         // Raporlama filtre, sıralama, sayfalama & CSV dışa aktarma

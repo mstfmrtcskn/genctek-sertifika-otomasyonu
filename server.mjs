@@ -963,9 +963,27 @@ const server = http.createServer(async (req, res) => {
                         </div>
                         <button type="submit" id="evSubmitBtn" class="portal-btn-primary w-full py-2.5 text-sm">Taslak Oluştur</button>
                     </form>
-                    <div class="lg:col-span-8 portal-card p-6">
-                        <h2 class="font-display font-bold text-lg text-[#414042] mb-4">Etkinlikler, Özel Bağlantılar ve Yayımlama</h2>
-                        <div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead><tr class="border-b border-[#E4E4E5] text-[#6E6F71]"><th class="py-2">Etkinlik &amp; Bağlantı</th><th>Durum</th><th>Üretim/İndirme</th><th>İşlem</th></tr></thead><tbody id="adminEventsTableBody" class="divide-y divide-[#E4E4E5]"></tbody></table></div>
+                    <div class="lg:col-span-8 portal-card p-6 space-y-4">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <h2 class="font-display font-bold text-lg text-[#414042]">Etkinlikler, Özel Bağlantılar ve Yayımlama</h2>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <input type="text" id="evSearchInput" placeholder="Etkinlik veya kod ara..." class="px-3 py-1.5 rounded-lg border border-[#E4E4E5] bg-[#F6F6F7] text-xs w-44 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C4161C]">
+                                <select id="evStatusFilter" class="px-2.5 py-1.5 rounded-lg border border-[#E4E4E5] bg-[#F6F6F7] text-xs font-semibold text-[#414042]"><option value="">Tüm Durumlar</option><option value="published">Yayında</option><option value="draft">Taslak</option><option value="archived">Arşiv</option></select>
+                            </div>
+                        </div>
+                        <div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead><tr class="border-b border-[#E4E4E5] text-[#6E6F71] bg-[#F6F6F7]">
+                            <th class="py-2.5 px-3"><div class="inline-flex items-center gap-3"><button type="button" data-ev-sort="title" class="ev-sort-btn inline-flex items-center gap-1 font-bold hover:text-[#C4161C] transition"><span>Etkinlik &amp; Bağlantı</span><span class="ev-sort-icon text-[10px] opacity-40">↕</span></button><button type="button" data-ev-sort="issue_date" class="ev-sort-btn inline-flex items-center gap-1 font-bold hover:text-[#C4161C] transition"><span>Belge Tarihi</span><span class="ev-sort-icon text-[10px] opacity-40">↕</span></button></div></th>
+                            <th class="py-2.5 px-3"><button type="button" data-ev-sort="status" class="ev-sort-btn inline-flex items-center gap-1 font-bold hover:text-[#C4161C] transition"><span>Durum</span><span class="ev-sort-icon text-[10px] opacity-40">↕</span></button></th>
+                            <th class="py-2.5 px-3"><button type="button" data-ev-sort="generation_count" class="ev-sort-btn inline-flex items-center gap-1 font-bold hover:text-[#C4161C] transition"><span>Üretim / İndirme</span><span class="ev-sort-icon text-[10px] opacity-40">↕</span></button></th>
+                            <th class="py-2.5 px-3">İşlemler</th>
+                        </tr></thead><tbody id="adminEventsTableBody" class="divide-y divide-[#E4E4E5]"></tbody></table></div>
+                        <div id="eventsPaginationBar" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-[#E4E4E5] text-xs">
+                            <div class="flex flex-wrap items-center gap-3 text-[#555558]">
+                                <span id="evRangeInfo">Toplam 0 etkinlik</span>
+                                <label class="inline-flex items-center gap-1.5"><span class="text-[#6E6F71]">Sayfa başına:</span><select id="evPerPageSelect" class="px-2 py-1 rounded-md border border-[#E4E4E5] bg-[#F6F6F7] text-xs font-semibold text-[#414042]"><option value="5">5</option><option value="10" selected>10</option><option value="25">25</option><option value="50">50</option></select></label>
+                            </div>
+                            <div id="evPageButtons" class="flex flex-wrap items-center gap-1"></div>
+                        </div>
                     </div>
                 </div>
 
@@ -1480,11 +1498,52 @@ const server = http.createServer(async (req, res) => {
         if (pathname === '/api/events.php') {
             if (!sess.admin) return sendJson(res, 401, { success: false, error: 'Yönetici oturumu gereklidir.' });
             if (req.method === 'GET') {
+                const search = (u.searchParams.get('q') || '').trim();
+                const statusFilter = (u.searchParams.get('status_filter') || '').trim().toLowerCase();
+                const sortMap = {
+                    id: 'e.id',
+                    title: 'LOWER(e.title)',
+                    issue_date: 'e.issue_date',
+                    status: 'e.status',
+                    generation_count: 'generation_count',
+                };
+                const reqSortBy = (u.searchParams.get('sort_by') || 'id').trim();
+                const sortBy = Object.prototype.hasOwnProperty.call(sortMap, reqSortBy) ? reqSortBy : 'id';
+                const sortDir = (u.searchParams.get('sort_dir') || 'desc').toLowerCase() === 'asc' ? 'asc' : 'desc';
+                const orderSql = `${sortMap[sortBy]} ${sortDir.toUpperCase()}, e.id ${sortDir.toUpperCase()}`;
+
+                let perPage = Number(u.searchParams.get('per_page') || 10);
+                if (!Number.isFinite(perPage) || perPage < 1) perPage = 10;
+                if (perPage > 100) perPage = 100;
+                perPage = Math.floor(perPage);
+                let page = Math.max(1, Math.floor(Number(u.searchParams.get('page') || 1) || 1));
+
+                const where = [], params = [];
+                if (search) {
+                    const like = `%${search.toLowerCase()}%`;
+                    where.push("(LOWER(e.title) LIKE ? OR LOWER(e.code) LIKE ? OR LOWER(COALESCE(t.name,'')) LIKE ?)");
+                    params.push(like, like, like);
+                }
+                if (['draft', 'published', 'archived'].includes(statusFilter)) {
+                    where.push('e.status = ?');
+                    params.push(statusFilter);
+                }
+                const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+
+                const total = Number(db.prepare(`SELECT COUNT(*) AS c FROM events e LEFT JOIN certificate_templates t ON t.id=e.template_id ${whereSql}`).get(...params).c);
+                const totalPages = Math.max(1, Math.ceil(total / perPage));
+                if (page > totalPages) page = totalPages;
+                const offset = (page - 1) * perPage;
+
                 const rows = db.prepare(`SELECT e.*, t.name AS template_name, t.storage_filename AS tsf,
                     (SELECT COUNT(*) FROM certificate_generations g WHERE g.event_id=e.id) AS generation_count,
                     (SELECT COUNT(*) FROM download_requests dr INNER JOIN certificate_generations g2 ON g2.id=dr.generation_id WHERE g2.event_id=e.id AND dr.format='pdf') AS pdf_downloads,
                     (SELECT COUNT(*) FROM download_requests dr INNER JOIN certificate_generations g3 ON g3.id=dr.generation_id WHERE g3.event_id=e.id AND dr.format='png') AS png_downloads
-                    FROM events e LEFT JOIN certificate_templates t ON t.id=e.template_id ORDER BY e.id DESC`).all();
+                    FROM events e LEFT JOIN certificate_templates t ON t.id=e.template_id
+                    ${whereSql}
+                    ORDER BY ${orderSql}
+                    LIMIT ${perPage} OFFSET ${offset}`).all(...params);
+                const eventOptions = db.prepare('SELECT id, code, title FROM events ORDER BY id DESC').all();
                 return sendJson(res, 200, {
                     success: true,
                     events: rows.map((r) => {
@@ -1498,6 +1557,16 @@ const server = http.createServer(async (req, res) => {
                             participant_url: `${APP_URL}/index.php?e=${encodeURIComponent(r.code)}`,
                         };
                     }),
+                    event_options: eventOptions,
+                    pagination: {
+                        page,
+                        per_page: perPage,
+                        total,
+                        total_pages: totalPages,
+                        from: total > 0 ? offset + 1 : 0,
+                        to: total > 0 ? Math.min(total, offset + rows.length) : 0,
+                    },
+                    sort: { sort_by: sortBy, sort_dir: sortDir },
                 });
             }
             if (req.headers['x-csrf-token'] !== sess.csrf) return sendJson(res, 403, { success: false, error: 'CSRF başarısız.' });

@@ -19,19 +19,76 @@ $pdo   = Database::getConnection();
 $admin = current_admin();
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-    $stmt = $pdo->query(
-        'SELECT
+    $search       = trim((string) ($_GET['q'] ?? ''));
+    $statusFilter = strtolower(trim((string) ($_GET['status_filter'] ?? '')));
+
+    $sortMap = [
+        'id'               => 'e.id',
+        'title'            => 'LOWER(e.title)',
+        'issue_date'       => 'e.issue_date',
+        'status'           => 'e.status',
+        'generation_count' => 'generation_count',
+    ];
+    $sortBy = (string) ($_GET['sort_by'] ?? 'id');
+    if (!array_key_exists($sortBy, $sortMap)) {
+        $sortBy = 'id';
+    }
+    $sortDir = strtolower((string) ($_GET['sort_dir'] ?? 'desc')) === 'asc' ? 'asc' : 'desc';
+    $orderSql = $sortMap[$sortBy] . ' ' . strtoupper($sortDir) . ', e.id ' . strtoupper($sortDir);
+
+    $perPage = isset($_GET['per_page']) ? (int) $_GET['per_page'] : 10;
+    if ($perPage < 1) {
+        $perPage = 10;
+    } elseif ($perPage > 100) {
+        $perPage = 100;
+    }
+    $page = isset($_GET['page']) ? max(1, (int) $_GET['page']) : 1;
+
+    $where  = [];
+    $params = [];
+    if ($search !== '') {
+        $where[] = '(LOWER(e.title) LIKE LOWER(:q1) OR LOWER(e.code) LIKE LOWER(:q2) OR LOWER(COALESCE(t.name, \'\')) LIKE LOWER(:q3))';
+        $like = '%' . $search . '%';
+        $params[':q1'] = $like;
+        $params[':q2'] = $like;
+        $params[':q3'] = $like;
+    }
+    if (in_array($statusFilter, ['draft', 'published', 'archived'], true)) {
+        $where[] = 'e.status = :st';
+        $params[':st'] = $statusFilter;
+    }
+    $whereSql = empty($where) ? '' : ('WHERE ' . implode(' AND ', $where));
+
+    $countStmt = $pdo->prepare(
+        "SELECT COUNT(*)
+         FROM events e
+         LEFT JOIN certificate_templates t ON t.id = e.template_id
+         {$whereSql}"
+    );
+    $countStmt->execute($params);
+    $total      = (int) $countStmt->fetchColumn();
+    $totalPages = max(1, (int) ceil($total / $perPage));
+    if ($page > $totalPages) {
+        $page = $totalPages;
+    }
+    $offset = ($page - 1) * $perPage;
+
+    $stmt = $pdo->prepare(
+        "SELECT
             e.*,
             t.name AS template_name,
             t.file_type AS template_file_type,
             t.storage_filename AS template_storage_filename,
             (SELECT COUNT(*) FROM certificate_generations g WHERE g.event_id = e.id) AS generation_count,
-            (SELECT COUNT(*) FROM download_requests dr INNER JOIN certificate_generations g2 ON g2.id = dr.generation_id WHERE g2.event_id = e.id AND dr.format = \'pdf\') AS pdf_downloads,
-            (SELECT COUNT(*) FROM download_requests dr INNER JOIN certificate_generations g3 ON g3.id = dr.generation_id WHERE g3.event_id = e.id AND dr.format = \'png\') AS png_downloads
+            (SELECT COUNT(*) FROM download_requests dr INNER JOIN certificate_generations g2 ON g2.id = dr.generation_id WHERE g2.event_id = e.id AND dr.format = 'pdf') AS pdf_downloads,
+            (SELECT COUNT(*) FROM download_requests dr INNER JOIN certificate_generations g3 ON g3.id = dr.generation_id WHERE g3.event_id = e.id AND dr.format = 'png') AS png_downloads
          FROM events e
          LEFT JOIN certificate_templates t ON t.id = e.template_id
-         ORDER BY e.id DESC'
+         {$whereSql}
+         ORDER BY {$orderSql}
+         LIMIT {$perPage} OFFSET {$offset}"
     );
+    $stmt->execute($params);
     $rows = $stmt->fetchAll();
 
     $events = array_map(static function (array $row): array {
@@ -61,7 +118,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         ];
     }, $rows);
 
-    json_response(['success' => true, 'events' => $events]);
+    $optRows = $pdo->query('SELECT id, code, title FROM events ORDER BY id DESC')->fetchAll();
+    $eventOptions = array_map(static fn(array $r): array => [
+        'id'    => (int) $r['id'],
+        'code'  => (string) $r['code'],
+        'title' => (string) $r['title'],
+    ], $optRows);
+
+    json_response([
+        'success'       => true,
+        'events'        => $events,
+        'event_options' => $eventOptions,
+        'pagination'    => [
+            'page'        => $page,
+            'per_page'    => $perPage,
+            'total'       => $total,
+            'total_pages' => $totalPages,
+            'from'        => $total > 0 ? ($offset + 1) : 0,
+            'to'          => $total > 0 ? min($total, $offset + count($events)) : 0,
+        ],
+        'sort'          => [
+            'sort_by'  => $sortBy,
+            'sort_dir' => $sortDir,
+        ],
+    ]);
 }
 
 // POST: CSRF zorunlu

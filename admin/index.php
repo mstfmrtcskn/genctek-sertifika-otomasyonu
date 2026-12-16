@@ -292,20 +292,51 @@ $logoInfo = $branding['logo'] ?? get_approved_logo_info();
             </form>
         </div>
 
-        <div class="lg:col-span-8 portal-card p-6">
-            <h2 class="font-display font-bold text-lg text-[#414042] mb-4">Etkinlikler, Özel Bağlantılar ve Yayımlama</h2>
+        <div class="lg:col-span-8 portal-card p-6 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <h2 class="font-display font-bold text-lg text-[#414042]">Etkinlikler, Özel Bağlantılar ve Yayımlama</h2>
+                <div class="flex flex-wrap items-center gap-2">
+                    <input type="text" id="evSearchInput" placeholder="Etkinlik veya kod ara..." class="px-3 py-1.5 rounded-lg border border-[#E4E4E5] bg-[#F6F6F7] text-xs w-44 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C4161C]">
+                    <select id="evStatusFilter" class="px-2.5 py-1.5 rounded-lg border border-[#E4E4E5] bg-[#F6F6F7] text-xs font-semibold text-[#414042]">
+                        <option value="">Tüm Durumlar</option>
+                        <option value="published">Yayında</option>
+                        <option value="draft">Taslak</option>
+                        <option value="archived">Arşiv</option>
+                    </select>
+                </div>
+            </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-left text-xs">
                     <thead>
-                        <tr class="border-b border-[#E4E4E5] text-[#6E6F71]">
-                            <th class="py-2 pr-3">Etkinlik &amp; Bağlantı</th>
-                            <th class="py-2 pr-3">Durum</th>
-                            <th class="py-2 pr-3">Üretim / İndirme</th>
-                            <th class="py-2">İşlemler</th>
+                        <tr class="border-b border-[#E4E4E5] text-[#6E6F71] bg-[#F6F6F7]">
+                            <th class="py-2.5 px-3">
+                                <div class="inline-flex items-center gap-3">
+                                    <button type="button" data-ev-sort="title" class="ev-sort-btn inline-flex items-center gap-1 font-bold hover:text-[#C4161C] transition"><span>Etkinlik &amp; Bağlantı</span><span class="ev-sort-icon text-[10px] opacity-40">↕</span></button>
+                                    <button type="button" data-ev-sort="issue_date" class="ev-sort-btn inline-flex items-center gap-1 font-bold hover:text-[#C4161C] transition"><span>Belge Tarihi</span><span class="ev-sort-icon text-[10px] opacity-40">↕</span></button>
+                                </div>
+                            </th>
+                            <th class="py-2.5 px-3"><button type="button" data-ev-sort="status" class="ev-sort-btn inline-flex items-center gap-1 font-bold hover:text-[#C4161C] transition"><span>Durum</span><span class="ev-sort-icon text-[10px] opacity-40">↕</span></button></th>
+                            <th class="py-2.5 px-3"><button type="button" data-ev-sort="generation_count" class="ev-sort-btn inline-flex items-center gap-1 font-bold hover:text-[#C4161C] transition"><span>Üretim / İndirme</span><span class="ev-sort-icon text-[10px] opacity-40">↕</span></button></th>
+                            <th class="py-2.5 px-3">İşlemler</th>
                         </tr>
                     </thead>
                     <tbody id="adminEventsTableBody" class="divide-y divide-[#E4E4E5]"></tbody>
                 </table>
+            </div>
+            <div id="eventsPaginationBar" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-[#E4E4E5] text-xs">
+                <div class="flex flex-wrap items-center gap-3 text-[#555558]">
+                    <span id="evRangeInfo">Toplam 0 etkinlik</span>
+                    <label class="inline-flex items-center gap-1.5">
+                        <span class="text-[#6E6F71]">Sayfa başına:</span>
+                        <select id="evPerPageSelect" class="px-2 py-1 rounded-md border border-[#E4E4E5] bg-[#F6F6F7] text-xs font-semibold text-[#414042]">
+                            <option value="5">5</option>
+                            <option value="10" selected>10</option>
+                            <option value="25">25</option>
+                            <option value="50">50</option>
+                        </select>
+                    </label>
+                </div>
+                <div id="evPageButtons" class="flex flex-wrap items-center gap-1"></div>
             </div>
         </div>
     </div>
