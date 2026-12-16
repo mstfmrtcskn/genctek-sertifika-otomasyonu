@@ -867,7 +867,7 @@ const server = http.createServer(async (req, res) => {
                     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                         <div>
                             <span class="portal-eyebrow">MEB GençTek Yönetici Paneli</span>
-                            <h1 class="font-display text-2xl font-bold text-[#414042] mt-1">Hoş geldiniz, ${e(sess.admin.full_name)}</h1>
+                            <h1 id="adminWelcomeHeading" class="font-display text-2xl font-bold text-[#414042] mt-1">Hoş geldiniz, ${e(sess.admin.full_name)}</h1>
                         </div>
                         <div class="flex flex-wrap gap-2">
                             <button type="button" data-tab="templates" class="admin-tab-btn px-4 py-2 rounded-lg text-sm font-bold text-white bg-[#C4161C]">Şablon &amp; Yerleşim</button>
@@ -1052,6 +1052,19 @@ const server = http.createServer(async (req, res) => {
                     </div>
                 </div>
             </section>
+            <dialog id="adminEditModal" class="rounded-2xl p-0 border border-[#E4E4E5] shadow-2xl max-w-md w-full backdrop:bg-black/50">
+                <form id="adminEditModalForm" class="p-6 space-y-4">
+                    <input type="hidden" id="editAdminId">
+                    <div class="flex items-center justify-between border-b border-[#E4E4E5] pb-3"><h3 id="editAdminModalTitle" class="font-display font-bold text-base text-[#414042] truncate">Kullanıcı Bilgilerini Güncelle</h3><button type="button" id="closeEditAdminModalBtn" class="text-[#6E6F71] text-xl px-1">&times;</button></div>
+                    <div><label for="editAdminFullName" class="block text-xs font-bold uppercase text-[#414042] mb-1">Ad Soyad</label><input type="text" id="editAdminFullName" required minlength="2" maxlength="150" class="w-full px-3 py-2 rounded-lg border border-[#E4E4E5] bg-[#F6F6F7] text-sm"></div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div><label for="editAdminUsername" class="block text-xs font-bold uppercase text-[#414042] mb-1">Kullanıcı Adı</label><input type="text" id="editAdminUsername" required minlength="3" maxlength="50" class="w-full px-3 py-2 rounded-lg border border-[#E4E4E5] bg-[#F6F6F7] text-sm"></div>
+                        <div id="editAdminRoleWrapper"><label for="editAdminRole" class="block text-xs font-bold uppercase text-[#414042] mb-1">Rol</label><select id="editAdminRole" class="w-full px-3 py-2 rounded-lg border border-[#E4E4E5] bg-[#F6F6F7] text-sm"><option value="editor">Editör</option><option value="superadmin">Süper Yönetici</option></select></div>
+                    </div>
+                    <div><label for="editAdminEmail" class="block text-xs font-bold uppercase text-[#414042] mb-1">E-Posta</label><input type="email" id="editAdminEmail" required class="w-full px-3 py-2 rounded-lg border border-[#E4E4E5] bg-[#F6F6F7] text-sm"></div>
+                    <button type="submit" class="portal-btn-primary w-full py-2.5 text-xs">Bilgileri Güncelle</button>
+                </form>
+            </dialog>
             <dialog id="adminPasswordModal" class="rounded-2xl p-0 border border-[#E4E4E5] shadow-2xl max-w-sm w-full backdrop:bg-black/50">
                 <form id="adminPasswordModalForm" class="p-6 space-y-4">
                     <input type="hidden" id="pwModalAdminId">
@@ -1326,6 +1339,46 @@ const server = http.createServer(async (req, res) => {
                     .run(username, email, fullName.slice(0, 150), hashPassword(password), role);
                 logAudit('admin_created', 'admin', Number(r.lastInsertRowid), { role }, sess.admin.id, ip);
                 return sendJson(res, 201, { success: true, message: 'Yeni yönetici hesabı oluşturuldu.', admin_id: Number(r.lastInsertRowid) });
+            }
+
+            if (body.action === 'update') {
+                const targetId = Number(body.id || 0) > 0 ? Number(body.id) : sess.admin.id;
+                const fullName = String(body.full_name || '').trim();
+                const username = String(body.username || '').trim();
+                const email = String(body.email || '').trim();
+                if (targetId !== sess.admin.id && sess.admin.role !== 'superadmin') {
+                    return sendJson(res, 403, { success: false, error: 'Başka bir yöneticinin bilgilerini güncellemek için süper yönetici yetkisi gereklidir.' });
+                }
+                if (fullName.length < 2) return sendJson(res, 400, { success: false, error: 'Ad soyad en az 2 karakter olmalıdır.' });
+                if (!/^[A-Za-z0-9._\-]{3,50}$/.test(username)) return sendJson(res, 400, { success: false, error: 'Geçersiz kullanıcı adı (3-50 karakter, harf/rakam/._-).' });
+                if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return sendJson(res, 400, { success: false, error: 'Geçerli bir e-posta adresi giriniz.' });
+                const target = db.prepare('SELECT id, role FROM admins WHERE id=? LIMIT 1').get(targetId);
+                if (!target) return sendJson(res, 404, { success: false, error: 'Yönetici hesabı bulunamadı.' });
+                let nextRole = target.role;
+                if (sess.admin.role === 'superadmin' && body.role !== undefined) {
+                    const reqRole = body.role === 'superadmin' ? 'superadmin' : 'editor';
+                    if (target.role === 'superadmin' && reqRole !== 'superadmin') {
+                        const sc = Number(db.prepare("SELECT COUNT(*) AS c FROM admins WHERE role='superadmin' AND is_active=1").get().c);
+                        if (sc <= 1) return sendJson(res, 400, { success: false, error: 'Sistemdeki son aktif süper yönetici rolü düşürülemez.' });
+                    }
+                    nextRole = reqRole;
+                }
+                const dup = db.prepare('SELECT id FROM admins WHERE (LOWER(username)=LOWER(?) OR LOWER(email)=LOWER(?)) AND id != ? LIMIT 1').get(username, email, targetId);
+                if (dup) return sendJson(res, 409, { success: false, error: 'Bu kullanıcı adı veya e-posta adresi başka bir hesapta kayıtlı.' });
+                const safeName = fullName.slice(0, 150);
+                db.prepare("UPDATE admins SET full_name=?, username=?, email=?, role=?, updated_at=datetime('now','localtime') WHERE id=?")
+                    .run(safeName, username, email, nextRole, targetId);
+                if (targetId === sess.admin.id) {
+                    sess.admin.full_name = safeName;
+                    sess.admin.username = username;
+                    sess.admin.role = nextRole;
+                }
+                logAudit('admin_updated', 'admin', targetId, { self: targetId === sess.admin.id, role: nextRole }, sess.admin.id, ip);
+                return sendJson(res, 200, {
+                    success: true,
+                    message: 'Kullanıcı bilgileri güncellendi.',
+                    admin: { id: targetId, full_name: safeName, username, email, role: nextRole },
+                });
             }
 
             if (body.action === 'change_password') {

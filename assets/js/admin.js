@@ -9,6 +9,8 @@
     const state = {
         templates: [],
         events: [],
+        admins: [],
+        currentAdmin: null,
         currentTemplateId: 0,
         localFile: null,
         localFileBytes: null,
@@ -273,6 +275,8 @@
             const res = await window.GenctekConfig.apiRequest('api/admins.php');
             const admins = res.admins || [];
             const me = res.current_admin || {};
+            state.admins = admins;
+            state.currentAdmin = me;
             tbody.innerHTML = '';
 
             const createForm = $('createAdminForm');
@@ -286,6 +290,7 @@
 
             visibleAdmins.forEach((adm) => {
                 const isSelf = adm.id === me.id;
+                const canEditThis = canManage || isSelf;
                 const roleBadge = adm.role === 'superadmin'
                     ? '<span class="px-2 py-0.5 rounded bg-[#FDF1F1] text-[#8E1014] font-bold">Süper Yönetici</span>'
                     : '<span class="px-2 py-0.5 rounded bg-[#F6F6F7] text-[#414042] font-bold">Editör</span>';
@@ -301,12 +306,36 @@
                     </td>
                     <td class="py-2.5 px-3">${roleBadge}</td>
                     <td class="py-2.5 px-3 whitespace-nowrap space-x-1.5">
+                        ${canEditThis ? `<button type="button" data-edit-admin="${adm.id}" class="px-2.5 py-1 rounded-md border border-[#E4E4E5] bg-[#F6F6F7] text-[#414042] font-bold hover:bg-[#FDF1F1] hover:text-[#8E1014]">Düzenle</button>` : ''}
                         ${canManage && !isSelf ? `<button type="button" data-pw-admin="${adm.id}" data-pw-name="${escapeHtml(adm.full_name)}" class="px-2.5 py-1 rounded-md bg-[#414042] text-white font-bold hover:opacity-90">Şifre Değiştir</button>` : ''}
                         ${canManage && !isSelf ? `<button type="button" data-del-admin="${adm.id}" data-del-name="${escapeHtml(adm.full_name)}" class="px-2.5 py-1 rounded-md bg-[#FDF1F1] border border-[#F3C6C8] text-[#8E1014] font-bold hover:bg-[#f9dedf]">Sil</button>` : ''}
-                        ${isSelf ? '<span class="text-[11px] text-[#6E6F71]">Soldaki formdan şifre değiştirin</span>' : (!canManage ? '<span class="text-[11px] text-[#6E6F71]">Yalnızca görüntüleme</span>' : '')}
+                        ${!canEditThis ? '<span class="text-[11px] text-[#6E6F71]">Yalnızca görüntüleme</span>' : ''}
                     </td>
                 `;
                 tbody.appendChild(tr);
+            });
+
+            tbody.querySelectorAll('[data-edit-admin]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const modal = $('adminEditModal');
+                    const adm = state.admins.find((a) => a.id === Number(btn.dataset.editAdmin));
+                    if (!modal || !adm) return;
+                    $('editAdminId').value = String(adm.id);
+                    $('editAdminModalTitle').textContent = adm.id === me.id
+                        ? 'Kendi Bilgilerimi Güncelle'
+                        : `Kullanıcıyı Düzenle — ${adm.full_name}`;
+                    $('editAdminFullName').value = adm.full_name || '';
+                    $('editAdminUsername').value = adm.username || '';
+                    $('editAdminEmail').value = adm.email || '';
+                    const roleWrap = $('editAdminRoleWrapper');
+                    const roleSel = $('editAdminRole');
+                    if (roleWrap && roleSel) {
+                        roleWrap.classList.toggle('hidden', !canManage);
+                        roleSel.disabled = !canManage;
+                        roleSel.value = adm.role === 'superadmin' ? 'superadmin' : 'editor';
+                    }
+                    if (typeof modal.showModal === 'function') modal.showModal();
+                });
             });
 
             tbody.querySelectorAll('[data-pw-admin]').forEach((btn) => {
@@ -998,6 +1027,37 @@
                 });
                 $('changeMyPasswordForm').reset();
                 window.GenctekUI.showToast(res.message, 'success');
+            } catch (err) {
+                window.GenctekUI.showToast(err.message, 'error');
+            }
+        });
+
+        $('closeEditAdminModalBtn')?.addEventListener('click', () => $('adminEditModal')?.close());
+        $('adminEditModalForm')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            try {
+                const targetId = Number($('editAdminId').value);
+                const payload = {
+                    action: 'update',
+                    id: targetId,
+                    full_name: $('editAdminFullName').value.trim(),
+                    username: $('editAdminUsername').value.trim(),
+                    email: $('editAdminEmail').value.trim(),
+                };
+                if (state.currentAdmin?.role === 'superadmin' && $('editAdminRole') && !$('editAdminRole').disabled) {
+                    payload.role = $('editAdminRole').value;
+                }
+                const res = await window.GenctekConfig.apiRequest('api/admins.php', {
+                    method: 'POST',
+                    body: JSON.stringify(payload),
+                });
+                $('adminEditModal')?.close();
+                if (res.admin && state.currentAdmin && res.admin.id === state.currentAdmin.id) {
+                    const heading = $('adminWelcomeHeading');
+                    if (heading) heading.textContent = `Hoş geldiniz, ${res.admin.full_name}`;
+                }
+                window.GenctekUI.showToast(res.message || 'Kullanıcı bilgileri güncellendi.', 'success');
+                await loadAdmins();
             } catch (err) {
                 window.GenctekUI.showToast(err.message, 'error');
             }

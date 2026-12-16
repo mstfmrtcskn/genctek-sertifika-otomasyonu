@@ -29,7 +29,7 @@ $logoInfo = $branding['logo'] ?? get_approved_logo_info();
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div>
                 <span class="portal-eyebrow">MEB GençTek Yönetici Paneli</span>
-                <h1 class="font-display text-2xl font-bold text-[#414042] mt-1">
+                <h1 id="adminWelcomeHeading" class="font-display text-2xl font-bold text-[#414042] mt-1">
                     Hoş geldiniz, <?= e($admin['full_name'] ?? 'Yönetici') ?>
                 </h1>
                 <p class="text-xs text-[#6E6F71] mt-1">
@@ -535,6 +535,39 @@ $logoInfo = $branding['logo'] ?? get_approved_logo_info();
         </div>
     </div>
 </section>
+
+<!-- Yönetici Bilgilerini Güncelleme Modalı -->
+<dialog id="adminEditModal" class="rounded-2xl p-0 border border-[#E4E4E5] shadow-2xl max-w-md w-full backdrop:bg-black/50">
+    <form id="adminEditModalForm" class="p-6 space-y-4">
+        <input type="hidden" id="editAdminId">
+        <div class="flex items-center justify-between border-b border-[#E4E4E5] pb-3">
+            <h3 id="editAdminModalTitle" class="font-display font-bold text-base text-[#414042] truncate">Kullanıcı Bilgilerini Güncelle</h3>
+            <button type="button" id="closeEditAdminModalBtn" class="text-[#6E6F71] hover:text-[#414042] text-xl leading-none px-1">&times;</button>
+        </div>
+        <div>
+            <label for="editAdminFullName" class="block text-xs font-bold uppercase text-[#414042] mb-1">Ad Soyad</label>
+            <input type="text" id="editAdminFullName" required minlength="2" maxlength="150" class="w-full px-3 py-2 rounded-lg border border-[#E4E4E5] bg-[#F6F6F7] text-sm">
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+            <div>
+                <label for="editAdminUsername" class="block text-xs font-bold uppercase text-[#414042] mb-1">Kullanıcı Adı</label>
+                <input type="text" id="editAdminUsername" required minlength="3" maxlength="50" class="w-full px-3 py-2 rounded-lg border border-[#E4E4E5] bg-[#F6F6F7] text-sm">
+            </div>
+            <div id="editAdminRoleWrapper">
+                <label for="editAdminRole" class="block text-xs font-bold uppercase text-[#414042] mb-1">Rol</label>
+                <select id="editAdminRole" class="w-full px-3 py-2 rounded-lg border border-[#E4E4E5] bg-[#F6F6F7] text-sm">
+                    <option value="editor">Editör</option>
+                    <option value="superadmin">Süper Yönetici</option>
+                </select>
+            </div>
+        </div>
+        <div>
+            <label for="editAdminEmail" class="block text-xs font-bold uppercase text-[#414042] mb-1">E-Posta</label>
+            <input type="email" id="editAdminEmail" required class="w-full px-3 py-2 rounded-lg border border-[#E4E4E5] bg-[#F6F6F7] text-sm">
+        </div>
+        <button type="submit" class="portal-btn-primary w-full py-2.5 text-xs">Bilgileri Güncelle</button>
+    </form>
+</dialog>
 
 <!-- Yönetici Parola Sıfırlama Modalı -->
 <dialog id="adminPasswordModal" class="rounded-2xl p-0 border border-[#E4E4E5] shadow-2xl max-w-sm w-full backdrop:bg-black/50">

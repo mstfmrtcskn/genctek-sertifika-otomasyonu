@@ -115,6 +115,89 @@ if ($action === 'create') {
     json_response(['success' => true, 'message' => 'Yeni yönetici hesabı oluşturuldu.', 'admin_id' => $newId], 201);
 }
 
+if ($action === 'update') {
+    $targetId = isset($payload['id']) && (int) $payload['id'] > 0 ? (int) $payload['id'] : $myId;
+    $fullName = trim((string) ($payload['full_name'] ?? ''));
+    $username = trim((string) ($payload['username'] ?? ''));
+    $email    = trim((string) ($payload['email'] ?? ''));
+
+    if ($targetId !== $myId && $myRole !== 'superadmin') {
+        json_response(['success' => false, 'error' => 'Başka bir yöneticinin bilgilerini güncellemek için süper yönetici yetkisi gereklidir.'], 403);
+    }
+    if ($fullName === '' || mb_strlen($fullName, 'UTF-8') < 2) {
+        json_response(['success' => false, 'error' => 'Ad soyad en az 2 karakter olmalıdır.'], 400);
+    }
+    if (preg_match('/^[A-Za-z0-9._\-]{3,50}$/', $username) !== 1) {
+        json_response(['success' => false, 'error' => 'Kullanıcı adı 3-50 karakter olmalı; yalnızca harf, rakam, nokta, tire ve alt çizgi içerebilir.'], 400);
+    }
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        json_response(['success' => false, 'error' => 'Geçerli bir e-posta adresi giriniz.'], 400);
+    }
+
+    $stmt = $pdo->prepare('SELECT id, role, is_active FROM admins WHERE id = :id LIMIT 1');
+    $stmt->execute([':id' => $targetId]);
+    $target = $stmt->fetch();
+    if (!$target) {
+        json_response(['success' => false, 'error' => 'Yönetici hesabı bulunamadı.'], 404);
+    }
+
+    $nextRole = (string) $target['role'];
+    if ($myRole === 'superadmin' && isset($payload['role'])) {
+        $reqRole = (string) $payload['role'] === 'superadmin' ? 'superadmin' : 'editor';
+        if ((string) $target['role'] === 'superadmin' && $reqRole !== 'superadmin') {
+            $superCount = (int) $pdo->query("SELECT COUNT(*) FROM admins WHERE role = 'superadmin' AND is_active = 1")->fetchColumn();
+            if ($superCount <= 1) {
+                json_response(['success' => false, 'error' => 'Sistemdeki son aktif süper yönetici rolü düşürülemez.'], 400);
+            }
+        }
+        $nextRole = $reqRole;
+    }
+
+    $dup = $pdo->prepare('SELECT id FROM admins WHERE (LOWER(username) = LOWER(:u) OR LOWER(email) = LOWER(:e)) AND id != :id LIMIT 1');
+    $dup->execute([':u' => $username, ':e' => $email, ':id' => $targetId]);
+    if ($dup->fetch()) {
+        json_response(['success' => false, 'error' => 'Bu kullanıcı adı veya e-posta adresi başka bir hesapta kayıtlı.'], 409);
+    }
+
+    $nowExpr = DB_DRIVER === 'mysql' ? 'NOW()' : "datetime('now','localtime')";
+    $upd = $pdo->prepare(
+        "UPDATE admins
+         SET full_name = :fn,
+             username = :u,
+             email = :e,
+             role = :role,
+             updated_at = {$nowExpr}
+         WHERE id = :id"
+    );
+    $safeName = mb_substr($fullName, 0, 150);
+    $upd->execute([
+        ':fn'   => $safeName,
+        ':u'    => $username,
+        ':e'    => $email,
+        ':role' => $nextRole,
+        ':id'   => $targetId,
+    ]);
+
+    if ($targetId === $myId && isset($_SESSION['admin']) && is_array($_SESSION['admin'])) {
+        $_SESSION['admin']['full_name'] = $safeName;
+        $_SESSION['admin']['username']  = $username;
+        $_SESSION['admin']['role']      = $nextRole;
+    }
+
+    log_audit($pdo, 'admin_updated', 'admin', $targetId, ['self' => $targetId === $myId, 'role' => $nextRole], $myId);
+    json_response([
+        'success' => true,
+        'message' => 'Kullanıcı bilgileri güncellendi.',
+        'admin'   => [
+            'id'        => $targetId,
+            'full_name' => $safeName,
+            'username'  => $username,
+            'email'     => $email,
+            'role'      => $nextRole,
+        ],
+    ]);
+}
+
 if ($action === 'change_password') {
     $targetId    = isset($payload['id']) && (int) $payload['id'] > 0 ? (int) $payload['id'] : $myId;
     $currentPass = (string) ($payload['current_password'] ?? '');
