@@ -10,6 +10,8 @@ database/*.sqlite-wal
 database/*.db
 
 # Özel şablon depoları, font önbelleği ve kullanıcı yüklemeleri
+storage/data/*
+!storage/data/.gitkeep
 storage/templates/*
 !storage/templates/.gitkeep
 storage/fonts/*
