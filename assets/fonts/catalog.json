@@ -1,0 +1,98 @@
+[
+  {
+    "id": "Noto Sans",
+    "label": "Noto Sans",
+    "category": "Modern Sans",
+    "regular": "assets/fonts/NotoSans-Regular.ttf",
+    "bold": "assets/fonts/NotoSans-Bold.ttf",
+    "hasBold": true
+  },
+  {
+    "id": "Montserrat",
+    "label": "Montserrat",
+    "category": "Modern Sans",
+    "regular": "assets/fonts/Montserrat-Regular.ttf",
+    "bold": "assets/fonts/Montserrat-Bold.ttf",
+    "hasBold": true
+  },
+  {
+    "id": "Poppins",
+    "label": "Poppins",
+    "category": "Modern Sans",
+    "regular": "assets/fonts/Poppins-Regular.ttf",
+    "bold": "assets/fonts/Poppins-Bold.ttf",
+    "hasBold": true
+  },
+  {
+    "id": "Raleway",
+    "label": "Raleway",
+    "category": "Modern Sans",
+    "regular": "assets/fonts/Raleway-Regular.ttf",
+    "bold": "assets/fonts/Raleway-Bold.ttf",
+    "hasBold": true
+  },
+  {
+    "id": "Playfair Display",
+    "label": "Playfair Display",
+    "category": "Klasik Serif",
+    "regular": "assets/fonts/PlayfairDisplay-Regular.ttf",
+    "bold": "assets/fonts/PlayfairDisplay-Bold.ttf",
+    "hasBold": true
+  },
+  {
+    "id": "Lora",
+    "label": "Lora",
+    "category": "Klasik Serif",
+    "regular": "assets/fonts/Lora-Regular.ttf",
+    "bold": "assets/fonts/Lora-Bold.ttf",
+    "hasBold": true
+  },
+  {
+    "id": "Merriweather",
+    "label": "Merriweather",
+    "category": "Akademik Serif",
+    "regular": "assets/fonts/Merriweather-Regular.ttf",
+    "bold": "assets/fonts/Merriweather-Bold.ttf",
+    "hasBold": true
+  },
+  {
+    "id": "EB Garamond",
+    "label": "EB Garamond",
+    "category": "Tören Serif",
+    "regular": "assets/fonts/EBGaramond-Regular.ttf",
+    "bold": "assets/fonts/EBGaramond-Bold.ttf",
+    "hasBold": true
+  },
+  {
+    "id": "PT Serif",
+    "label": "PT Serif",
+    "category": "Resmi Serif",
+    "regular": "assets/fonts/PTSerif-Regular.ttf",
+    "bold": "assets/fonts/PTSerif-Bold.ttf",
+    "hasBold": true
+  },
+  {
+    "id": "Dancing Script",
+    "label": "Dancing Script",
+    "category": "El Yazısı",
+    "regular": "assets/fonts/DancingScript-Regular.ttf",
+    "bold": "assets/fonts/DancingScript-Bold.ttf",
+    "hasBold": true
+  },
+  {
+    "id": "Great Vibes",
+    "label": "Great Vibes",
+    "category": "Kaligrafi",
+    "regular": "assets/fonts/GreatVibes-Regular.ttf",
+    "bold": "assets/fonts/GreatVibes-Regular.ttf",
+    "hasBold": false
+  },
+  {
+    "id": "Marck Script",
+    "label": "Marck Script",
+    "category": "El Yazısı",
+    "regular": "assets/fonts/MarckScript-Regular.ttf",
+    "bold": "assets/fonts/MarckScript-Regular.ttf",
+    "hasBold": false
+  }
+]

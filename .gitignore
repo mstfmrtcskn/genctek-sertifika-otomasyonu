@@ -1,0 +1,30 @@
+# Ortam ve gizli yapılandırmalar
+.env
+.env.local
+.env.*.local
+
+# Yerel SQLite veritabanı ve WAL dosyaları (kişisel veriler ve parola karmaları içerir)
+database/*.sqlite
+database/*.sqlite-shm
+database/*.sqlite-wal
+database/*.db
+
+# Özel şablon depoları, font önbelleği ve kullanıcı yüklemeleri
+storage/templates/*
+!storage/templates/.gitkeep
+storage/fonts/*
+!storage/fonts/.gitkeep
+uploads/branding/*
+!uploads/branding/.gitkeep
+uploads/imports/*
+!uploads/imports/.gitkeep
+uploads/signatures/*
+!uploads/signatures/.gitkeep
+uploads/templates/*
+!uploads/templates/.gitkeep
+
+# İşletim sistemi, log ve geçici dosyalar
+.DS_Store
+Thumbs.db
+*.log
+node_modules/

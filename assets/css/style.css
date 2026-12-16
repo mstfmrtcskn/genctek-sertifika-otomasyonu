@@ -1,0 +1,251 @@
+/* =============================================================================
+ * T.C. Millî Eğitim Bakanlığı - GençTek Sertifika Otomasyonu
+ * GençTek Portal Tasarım Sistemi (aiotechs.cloud/genctekportal/ uyumlu)
+ * ============================================================================= */
+
+@font-face {
+    font-family: 'GenctekNotoSans';
+    src: url('../fonts/NotoSans-Regular.ttf') format('truetype');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'GenctekNotoSans';
+    src: url('../fonts/NotoSans-Bold.ttf') format('truetype');
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+}
+
+:root {
+    /* GençTek Portal Renk Sistemi (Merkezi settings üzerinden değiştirilebilir) */
+    --brand-red: #C4161C;
+    --brand-red-hover: #A81318;
+    --brand-red-active: #8E1014;
+    --brand-red-soft: #E35056;
+    --brand-tint: #FDF1F1;
+
+    --neutral-charcoal: #414042;
+    --text-body: #555558;
+    --text-muted: #6E6F71;
+    --surface-bg: #FFFFFF;
+    --surface-subtle: #F6F6F7;
+    --border-color: #E4E4E5;
+    --border-strong: #939598;
+
+    /* Eski değişken adlarıyla tam uyumluluk */
+    --gt-navy: var(--brand-red);
+    --gt-royal: var(--neutral-charcoal);
+    --gt-cyan: var(--brand-red-hover);
+    --gt-orange: var(--brand-red-soft);
+    --gt-bg: var(--surface-bg);
+    --gt-surface: #FFFFFF;
+    --gt-border: var(--border-color);
+
+    --shadow-sm: 0 1px 2px rgba(65, 64, 66, 0.06), 0 1px 3px rgba(65, 64, 66, 0.04);
+    --shadow-md: 0 4px 12px rgba(65, 64, 66, 0.09);
+    --shadow-lg: 0 14px 34px rgba(65, 64, 66, 0.13);
+    --shadow-panel: 0 28px 64px -34px rgba(65, 64, 66, 0.34), 0 1px 3px rgba(65, 64, 66, 0.05);
+}
+
+body {
+    font-family: 'Source Sans 3', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background-color: var(--gt-bg);
+    color: var(--text-body);
+    line-height: 1.6;
+}
+
+h1, h2, h3, .font-display {
+    font-family: 'Archivo', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    letter-spacing: -0.025em;
+}
+
+/* GençTek Portal Header (72px sabit marka kırmızısı) */
+.portal-header {
+    background-color: var(--gt-navy);
+    color: #FFFFFF;
+    box-shadow: 0 1px rgba(65, 64, 66, 0.12);
+}
+
+/* GençTek Portal Beyaz Hero & Yumuşak Pembe Geçiş + Dekoratif Halka */
+.portal-hero {
+    position: relative;
+    overflow: hidden;
+    background-color: #FFFFFF;
+    background-image: linear-gradient(112deg, var(--brand-tint) 0%, transparent 48%);
+    border-bottom: 1px solid var(--border-color);
+}
+
+.portal-hero::after {
+    content: '';
+    position: absolute;
+    right: -120px;
+    top: -120px;
+    width: 420px;
+    height: 420px;
+    border-radius: 9999px;
+    border: 1px solid rgba(196, 22, 28, 0.12);
+    pointer-events: none;
+}
+
+.portal-hero::before {
+    content: '';
+    position: absolute;
+    right: -60px;
+    top: -60px;
+    width: 300px;
+    height: 300px;
+    border-radius: 9999px;
+    border: 1px solid rgba(196, 22, 28, 0.08);
+    pointer-events: none;
+}
+
+.portal-eyebrow {
+    font-family: 'Archivo', sans-serif;
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: var(--gt-navy);
+}
+
+.portal-card {
+    background-color: var(--gt-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    box-shadow: var(--shadow-md);
+}
+
+.portal-panel {
+    background-color: var(--gt-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 18px;
+    box-shadow: var(--shadow-panel);
+}
+
+.portal-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    background-color: var(--brand-tint);
+    color: var(--brand-red-active);
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.portal-btn-primary {
+    background-color: var(--gt-navy);
+    color: #FFFFFF;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font-weight: 700;
+    transition: background-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.portal-btn-primary:hover:not(:disabled) {
+    background-color: var(--brand-red-hover);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-sm);
+}
+
+.portal-btn-secondary {
+    background-color: #FFFFFF;
+    color: var(--neutral-charcoal);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    font-weight: 700;
+    transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.portal-btn-secondary:hover:not(:disabled) {
+    background-color: var(--surface-subtle);
+    transform: translateY(-1px);
+}
+
+.portal-btn-charcoal {
+    background-color: var(--neutral-charcoal);
+    color: #FFFFFF;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font-weight: 700;
+    transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.portal-btn-charcoal:hover:not(:disabled) {
+    opacity: 0.92;
+    transform: translateY(-1px);
+}
+
+.portal-footer {
+    background-color: var(--gt-navy);
+    color: rgba(255, 255, 255, 0.86);
+}
+
+/* Alternatif Kırmızı Tema Modu (aiotechs.cloud/genctekportal/ [data-theme="kirmizi"]) */
+html[data-theme="kirmizi"] body {
+    background-color: #F6F6F7;
+}
+html[data-theme="kirmizi"] .portal-hero {
+    background-color: var(--gt-navy);
+    background-image: linear-gradient(120deg, var(--brand-red-active), var(--gt-navy));
+    border-bottom-color: rgba(255, 255, 255, 0.18);
+    color: #FFFFFF;
+}
+html[data-theme="kirmizi"] .portal-hero h1,
+html[data-theme="kirmizi"] .portal-hero p,
+html[data-theme="kirmizi"] .portal-hero .portal-eyebrow {
+    color: #FFFFFF;
+}
+html[data-theme="kirmizi"] .portal-hero .portal-highlight {
+    color: #FFD6D8;
+}
+html[data-theme="kirmizi"] .portal-footer {
+    background-color: var(--neutral-charcoal);
+}
+
+/* Baskı Önizleme Canvas Konteyneri */
+.certificate-preview-frame {
+    position: relative;
+    background: #F1F1F2;
+    background-image:
+        linear-gradient(45deg, #E4E4E5 25%, transparent 25%),
+        linear-gradient(-45deg, #E4E4E5 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #E4E4E5 75%),
+        linear-gradient(-45deg, transparent 75%, #E4E4E5 75%);
+    background-size: 20px 20px;
+    background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+    padding: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.certificate-preview-canvas {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    background: #FFFFFF;
+    box-shadow: var(--shadow-lg);
+    border-radius: 2px;
+}
+
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+::-webkit-scrollbar-track {
+    background: #F6F6F7;
+}
+::-webkit-scrollbar-thumb {
+    background: #C4C4C6;
+    border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: #939598;
+}

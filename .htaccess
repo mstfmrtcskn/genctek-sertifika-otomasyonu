@@ -1,0 +1,34 @@
+# ==============================================================================
+# T.C. Millî Eğitim Bakanlığı - GençTek Sertifika Otomasyonu
+# Ana Apache Güvenlik ve Yönlendirme Yapılandırması
+# ==============================================================================
+
+Options -Indexes
+ServerSignature Off
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Gizli dosya ve dizinlere erişimi engelle (.env, .git vb.)
+    RewriteRule (^|/)\.(?!well-known) - [F,L]
+
+    # Hassas ve özel depolama klasörlerine doğrudan HTTP erişimini kesinlikle engelle
+    RewriteRule ^(config|database|includes|storage|tests)/ - [F,L]
+
+    # Üretim ortamında HTTPS zorunluluğu (Reverse proxy arkasında X-Forwarded-Proto destekli)
+    # Not: Geliştirme (localhost) dışında HTTP isteklerini HTTPS'e yönlendirir
+    RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:[0-9]+)?$ [NC]
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+</IfModule>
+
+# Temel HTTP Güvenlik Başlıkları
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "no-referrer"
+    Header always set Permissions-Policy "geolocation=(), microphone=(), camera=()"
+</IfModule>
+
+AddDefaultCharset UTF-8
