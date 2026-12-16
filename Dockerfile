@@ -3,43 +3,30 @@ FROM php:8.3-apache
 LABEL maintainer="MEB GencTek" \
       description="T.C. Milli Egitim Bakanligi - GencTek Sertifika Otomasyonu"
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-        libsqlite3-dev \
-        libpng-dev \
-        libjpeg62-turbo-dev \
-        libwebp-dev \
-        libfreetype6-dev \
-        libonig-dev \
-        curl \
-    && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
-    && docker-php-ext-install -j"$(nproc)" pdo pdo_sqlite pdo_mysql gd mbstring fileinfo \
-    && a2enmod rewrite headers expires \
-    && rm -rf /var/lib/apt/lists/*
-
-# Apache reverse-proxy (Traefik / Dokploy) ve guvenlik ayarlari
-RUN printf '%s\n' \
-    'ServerTokens Prod' \
-    'ServerSignature Off' \
-    'SetEnvIf X-Forwarded-Proto "https" HTTPS=on' \
-    '<Directory /var/www/html>' \
-    '    Options -Indexes +FollowSymLinks' \
-    '    AllowOverride All' \
-    '    Require all granted' \
-    '</Directory>' \
-    > /etc/apache2/conf-available/genctek.conf \
-    && a2enconf genctek
-
-# PHP uretim yapilandirmasi
-RUN printf '%s\n' \
-    'expose_php = Off' \
-    'display_errors = Off' \
-    'log_errors = On' \
-    'upload_max_filesize = 25M' \
-    'post_max_size = 30M' \
-    'memory_limit = 256M' \
-    'max_execution_time = 60' \
-    'date.timezone = Europe/Istanbul' \
-    > /usr/local/etc/php/conf.d/genctek.ini
+# php:8.3-apache zaten pdo, pdo_sqlite, fileinfo, mbstring, curl ve core getimagesize icerir.
+# C kaynak derlemesi yapmadan dusuk bellekli sunucularda saniyeler icinde kurulur.
+RUN a2enmod rewrite headers expires \
+    && printf '%s\n' \
+        'ServerTokens Prod' \
+        'ServerSignature Off' \
+        'SetEnvIf X-Forwarded-Proto "https" HTTPS=on' \
+        '<Directory /var/www/html>' \
+        '    Options -Indexes +FollowSymLinks' \
+        '    AllowOverride All' \
+        '    Require all granted' \
+        '</Directory>' \
+        > /etc/apache2/conf-available/genctek.conf \
+    && a2enconf genctek \
+    && printf '%s\n' \
+        'expose_php = Off' \
+        'display_errors = Off' \
+        'log_errors = On' \
+        'upload_max_filesize = 25M' \
+        'post_max_size = 30M' \
+        'memory_limit = 256M' \
+        'max_execution_time = 60' \
+        'date.timezone = Europe/Istanbul' \
+        > /usr/local/etc/php/conf.d/genctek.ini
 
 WORKDIR /var/www/html
 COPY . /var/www/html/
@@ -57,7 +44,7 @@ ENV APP_ENV=production \
 EXPOSE 80
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-    CMD curl -fsS http://127.0.0.1/api/health.php || exit 1
+    CMD php -r 'exit(@file_get_contents("http://127.0.0.1/api/health.php") !== false ? 0 : 1);'
 
 ENTRYPOINT ["/usr/local/bin/genctek-entrypoint.sh"]
 CMD ["apache2-foreground"]
