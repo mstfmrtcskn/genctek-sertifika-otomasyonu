@@ -103,6 +103,13 @@ function enforce_production_https(bool $isApi = false): void
         return;
     }
 
+    // Konteyner içi yerel sağlık kontrolü (Docker/Dokploy HEALTHCHECK) 127.0.0.1 üzerinden HTTP ile gelir
+    $remoteAddr = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+    $requestPath = parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH) ?: '';
+    if (($remoteAddr === '127.0.0.1' || $remoteAddr === '::1') && $requestPath === '/api/health.php') {
+        return;
+    }
+
     if (is_https_request()) {
         header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
         return;
