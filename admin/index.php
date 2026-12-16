@@ -367,17 +367,33 @@ $logoInfo = $branding['logo'] ?? get_approved_logo_info();
                 <table class="w-full text-left text-xs">
                     <thead>
                         <tr class="border-b border-[#E4E4E5] text-[#6E6F71] bg-[#F6F6F7]">
-                            <th class="py-2.5 px-3">Tarih / Saat</th>
-                            <th class="py-2.5 px-3">Ad Soyad</th>
-                            <th class="py-2.5 px-3">Etkinlik &amp; Belge No</th>
-                            <th class="py-2.5 px-3">IP Adresi</th>
-                            <th class="py-2.5 px-3">Tarayıcı / Cihaz</th>
-                            <th class="py-2.5 px-3">Konum</th>
-                            <th class="py-2.5 px-3">İndirme</th>
+                            <th class="py-2.5 px-3"><button type="button" data-rep-sort="created_at" class="rep-sort-btn inline-flex items-center gap-1 font-bold hover:text-[#C4161C] transition"><span>Tarih / Saat</span><span class="rep-sort-icon text-[10px]">↓</span></button></th>
+                            <th class="py-2.5 px-3"><button type="button" data-rep-sort="recipient_name" class="rep-sort-btn inline-flex items-center gap-1 font-bold hover:text-[#C4161C] transition"><span>Ad Soyad</span><span class="rep-sort-icon text-[10px] opacity-40">↕</span></button></th>
+                            <th class="py-2.5 px-3"><button type="button" data-rep-sort="event_title" class="rep-sort-btn inline-flex items-center gap-1 font-bold hover:text-[#C4161C] transition"><span>Etkinlik &amp; Belge No</span><span class="rep-sort-icon text-[10px] opacity-40">↕</span></button></th>
+                            <th class="py-2.5 px-3"><button type="button" data-rep-sort="client_ip" class="rep-sort-btn inline-flex items-center gap-1 font-bold hover:text-[#C4161C] transition"><span>IP Adresi</span><span class="rep-sort-icon text-[10px] opacity-40">↕</span></button></th>
+                            <th class="py-2.5 px-3"><button type="button" data-rep-sort="browser_name" class="rep-sort-btn inline-flex items-center gap-1 font-bold hover:text-[#C4161C] transition"><span>Tarayıcı / Cihaz</span><span class="rep-sort-icon text-[10px] opacity-40">↕</span></button></th>
+                            <th class="py-2.5 px-3"><button type="button" data-rep-sort="location_summary" class="rep-sort-btn inline-flex items-center gap-1 font-bold hover:text-[#C4161C] transition"><span>Konum</span><span class="rep-sort-icon text-[10px] opacity-40">↕</span></button></th>
+                            <th class="py-2.5 px-3"><button type="button" data-rep-sort="downloads" class="rep-sort-btn inline-flex items-center gap-1 font-bold hover:text-[#C4161C] transition"><span>İndirme</span><span class="rep-sort-icon text-[10px] opacity-40">↕</span></button></th>
                         </tr>
                     </thead>
                     <tbody id="reportsTableBody" class="divide-y divide-[#E4E4E5]"></tbody>
                 </table>
+            </div>
+
+            <div id="reportsPaginationBar" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-[#E4E4E5] text-xs">
+                <div class="flex flex-wrap items-center gap-3 text-[#555558]">
+                    <span id="repRangeInfo">Toplam 0 kayıt</span>
+                    <label class="inline-flex items-center gap-1.5">
+                        <span class="text-[#6E6F71]">Sayfa başına:</span>
+                        <select id="repPerPageSelect" class="px-2 py-1 rounded-md border border-[#E4E4E5] bg-[#F6F6F7] text-xs font-semibold text-[#414042]">
+                            <option value="10">10</option>
+                            <option value="25" selected>25</option>
+                            <option value="50">50</option>
+                            <option value="100">100</option>
+                        </select>
+                    </label>
+                </div>
+                <div id="repPageButtons" class="flex flex-wrap items-center gap-1"></div>
             </div>
         </div>
     </div>

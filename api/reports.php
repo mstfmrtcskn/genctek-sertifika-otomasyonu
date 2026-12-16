@@ -24,6 +24,30 @@ $dateFrom = trim((string) ($_GET['date_from'] ?? ''));
 $dateTo   = trim((string) ($_GET['date_to'] ?? ''));
 $format   = strtolower(trim((string) ($_GET['format'] ?? 'json')));
 
+$sortMap = [
+    'created_at'       => 'g.created_at',
+    'recipient_name'   => 'LOWER(g.recipient_name)',
+    'event_title'      => 'LOWER(e.title)',
+    'client_ip'        => "COALESCE(g.client_ip, '')",
+    'browser_name'     => "LOWER(COALESCE(g.browser_name, ''))",
+    'location_summary' => "LOWER(COALESCE(g.location_summary, g.client_timezone, ''))",
+    'downloads'        => '(pdf_downloads + png_downloads)',
+];
+$sortBy  = (string) ($_GET['sort_by'] ?? 'created_at');
+if (!array_key_exists($sortBy, $sortMap)) {
+    $sortBy = 'created_at';
+}
+$sortDir = strtolower((string) ($_GET['sort_dir'] ?? 'desc')) === 'asc' ? 'asc' : 'desc';
+$orderSql = $sortMap[$sortBy] . ' ' . strtoupper($sortDir) . ', g.id ' . strtoupper($sortDir);
+
+$perPage = isset($_GET['per_page']) ? (int) $_GET['per_page'] : 25;
+if ($perPage < 1) {
+    $perPage = 25;
+} elseif ($perPage > 100) {
+    $perPage = 100;
+}
+$page = isset($_GET['page']) ? max(1, (int) $_GET['page']) : 1;
+
 $where  = [];
 $params = [];
 
@@ -51,7 +75,7 @@ if ($dateTo !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo) === 1) {
 
 $whereSql = empty($where) ? '' : ('WHERE ' . implode(' AND ', $where));
 
-$sql = "
+$baseSelectSql = "
     SELECT
         g.id,
         g.event_id,
@@ -80,16 +104,15 @@ $sql = "
     FROM certificate_generations g
     INNER JOIN events e ON e.id = g.event_id
     {$whereSql}
-    ORDER BY g.id DESC
-    LIMIT 1000
+    ORDER BY {$orderSql}
 ";
 
-$stmt = $pdo->prepare($sql);
-$stmt->execute($params);
-$rows = $stmt->fetchAll();
-
-// CSV / Excel Dışa Aktarma (UTF-8 BOM ile Türkçe Excel uyumlu)
+// CSV / Excel Dışa Aktarma (UTF-8 BOM ile Türkçe Excel uyumlu — tüm filtrelenmiş kayıtlar)
 if ($format === 'csv') {
+    $csvStmt = $pdo->prepare($baseSelectSql . ' LIMIT 50000');
+    $csvStmt->execute($params);
+    $rows = $csvStmt->fetchAll();
+
     $filename = 'genctek_sertifika_raporu_' . ($eventId > 0 ? 'etkinlik_' . $eventId . '_' : '') . date('Ymd_His') . '.csv';
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="' . $filename . '"');
@@ -129,24 +152,51 @@ if ($format === 'csv') {
     exit;
 }
 
-$totalPdf = 0;
-$totalPng = 0;
-$uniqueIps = [];
-foreach ($rows as $r) {
-    $totalPdf += (int) $r['pdf_downloads'];
-    $totalPng += (int) $r['png_downloads'];
-    if (!empty($r['client_ip'])) {
-        $uniqueIps[(string) $r['client_ip']] = true;
-    }
+// Özet istatistikler tüm filtrelenmiş kayıtlar üzerinden hesaplanır
+$summarySql = "
+    SELECT
+        COUNT(*) AS total_generations,
+        COUNT(DISTINCT CASE WHEN g.client_ip IS NOT NULL AND g.client_ip != '' THEN g.client_ip END) AS unique_ips,
+        COALESCE(SUM((SELECT COUNT(*) FROM download_requests dr WHERE dr.generation_id = g.id AND dr.format = 'pdf')), 0) AS total_pdf,
+        COALESCE(SUM((SELECT COUNT(*) FROM download_requests dr WHERE dr.generation_id = g.id AND dr.format = 'png')), 0) AS total_png
+    FROM certificate_generations g
+    INNER JOIN events e ON e.id = g.event_id
+    {$whereSql}
+";
+$sumStmt = $pdo->prepare($summarySql);
+$sumStmt->execute($params);
+$sumRow = $sumStmt->fetch() ?: [];
+
+$total      = (int) ($sumRow['total_generations'] ?? 0);
+$totalPages = max(1, (int) ceil($total / $perPage));
+if ($page > $totalPages) {
+    $page = $totalPages;
 }
+$offset = ($page - 1) * $perPage;
+
+$pageStmt = $pdo->prepare($baseSelectSql . " LIMIT {$perPage} OFFSET {$offset}");
+$pageStmt->execute($params);
+$rows = $pageStmt->fetchAll();
 
 json_response([
     'success' => true,
     'summary' => [
-        'total_generations' => count($rows),
-        'total_pdf'         => $totalPdf,
-        'total_png'         => $totalPng,
-        'unique_ips'        => count($uniqueIps),
+        'total_generations' => $total,
+        'total_pdf'         => (int) ($sumRow['total_pdf'] ?? 0),
+        'total_png'         => (int) ($sumRow['total_png'] ?? 0),
+        'unique_ips'        => (int) ($sumRow['unique_ips'] ?? 0),
+    ],
+    'pagination' => [
+        'page'        => $page,
+        'per_page'    => $perPage,
+        'total'       => $total,
+        'total_pages' => $totalPages,
+        'from'        => $total > 0 ? ($offset + 1) : 0,
+        'to'          => $total > 0 ? min($total, $offset + count($rows)) : 0,
+    ],
+    'sort' => [
+        'sort_by'  => $sortBy,
+        'sort_dir' => $sortDir,
     ],
     'records' => $rows,
 ]);

@@ -990,7 +990,22 @@ const server = http.createServer(async (req, res) => {
                                 <button type="button" id="repExportCsvBtn" class="portal-btn-primary px-4 py-2 text-xs">CSV / Excel İndir</button>
                             </div>
                         </div>
-                        <div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead><tr class="border-b border-[#E4E4E5] text-[#6E6F71] bg-[#F6F6F7]"><th class="py-2.5 px-3">Tarih / Saat</th><th class="py-2.5 px-3">Ad Soyad</th><th class="py-2.5 px-3">Etkinlik &amp; Belge No</th><th class="py-2.5 px-3">IP Adresi</th><th class="py-2.5 px-3">Tarayıcı / Cihaz</th><th class="py-2.5 px-3">Konum</th><th class="py-2.5 px-3">İndirme</th></tr></thead><tbody id="reportsTableBody" class="divide-y divide-[#E4E4E5]"></tbody></table></div>
+                        <div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead><tr class="border-b border-[#E4E4E5] text-[#6E6F71] bg-[#F6F6F7]">
+                            <th class="py-2.5 px-3"><button type="button" data-rep-sort="created_at" class="rep-sort-btn inline-flex items-center gap-1 font-bold hover:text-[#C4161C] transition"><span>Tarih / Saat</span><span class="rep-sort-icon text-[10px]">↓</span></button></th>
+                            <th class="py-2.5 px-3"><button type="button" data-rep-sort="recipient_name" class="rep-sort-btn inline-flex items-center gap-1 font-bold hover:text-[#C4161C] transition"><span>Ad Soyad</span><span class="rep-sort-icon text-[10px] opacity-40">↕</span></button></th>
+                            <th class="py-2.5 px-3"><button type="button" data-rep-sort="event_title" class="rep-sort-btn inline-flex items-center gap-1 font-bold hover:text-[#C4161C] transition"><span>Etkinlik &amp; Belge No</span><span class="rep-sort-icon text-[10px] opacity-40">↕</span></button></th>
+                            <th class="py-2.5 px-3"><button type="button" data-rep-sort="client_ip" class="rep-sort-btn inline-flex items-center gap-1 font-bold hover:text-[#C4161C] transition"><span>IP Adresi</span><span class="rep-sort-icon text-[10px] opacity-40">↕</span></button></th>
+                            <th class="py-2.5 px-3"><button type="button" data-rep-sort="browser_name" class="rep-sort-btn inline-flex items-center gap-1 font-bold hover:text-[#C4161C] transition"><span>Tarayıcı / Cihaz</span><span class="rep-sort-icon text-[10px] opacity-40">↕</span></button></th>
+                            <th class="py-2.5 px-3"><button type="button" data-rep-sort="location_summary" class="rep-sort-btn inline-flex items-center gap-1 font-bold hover:text-[#C4161C] transition"><span>Konum</span><span class="rep-sort-icon text-[10px] opacity-40">↕</span></button></th>
+                            <th class="py-2.5 px-3"><button type="button" data-rep-sort="downloads" class="rep-sort-btn inline-flex items-center gap-1 font-bold hover:text-[#C4161C] transition"><span>İndirme</span><span class="rep-sort-icon text-[10px] opacity-40">↕</span></button></th>
+                        </tr></thead><tbody id="reportsTableBody" class="divide-y divide-[#E4E4E5]"></tbody></table></div>
+                        <div id="reportsPaginationBar" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-[#E4E4E5] text-xs">
+                            <div class="flex flex-wrap items-center gap-3 text-[#555558]">
+                                <span id="repRangeInfo">Toplam 0 kayıt</span>
+                                <label class="inline-flex items-center gap-1.5"><span class="text-[#6E6F71]">Sayfa başına:</span><select id="repPerPageSelect" class="px-2 py-1 rounded-md border border-[#E4E4E5] bg-[#F6F6F7] text-xs font-semibold text-[#414042]"><option value="10">10</option><option value="25" selected>25</option><option value="50">50</option><option value="100">100</option></select></label>
+                            </div>
+                            <div id="repPageButtons" class="flex flex-wrap items-center gap-1"></div>
+                        </div>
                     </div>
                 </div>
 
@@ -1129,6 +1144,26 @@ const server = http.createServer(async (req, res) => {
             const dateTo = (u.searchParams.get('date_to') || '').trim();
             const fmt = (u.searchParams.get('format') || 'json').toLowerCase();
 
+            const sortMap = {
+                created_at: 'g.created_at',
+                recipient_name: 'LOWER(g.recipient_name)',
+                event_title: 'LOWER(e.title)',
+                client_ip: "COALESCE(g.client_ip, '')",
+                browser_name: "LOWER(COALESCE(g.browser_name, ''))",
+                location_summary: "LOWER(COALESCE(g.location_summary, g.client_timezone, ''))",
+                downloads: '(pdf_downloads + png_downloads)',
+            };
+            const reqSortBy = (u.searchParams.get('sort_by') || 'created_at').trim();
+            const sortBy = Object.prototype.hasOwnProperty.call(sortMap, reqSortBy) ? reqSortBy : 'created_at';
+            const sortDir = (u.searchParams.get('sort_dir') || 'desc').toLowerCase() === 'asc' ? 'asc' : 'desc';
+            const orderSql = `${sortMap[sortBy]} ${sortDir.toUpperCase()}, g.id ${sortDir.toUpperCase()}`;
+
+            let perPage = Number(u.searchParams.get('per_page') || 25);
+            if (!Number.isFinite(perPage) || perPage < 1) perPage = 25;
+            if (perPage > 100) perPage = 100;
+            perPage = Math.floor(perPage);
+            let page = Math.max(1, Math.floor(Number(u.searchParams.get('page') || 1) || 1));
+
             const where = [], params = [];
             if (eventId > 0) { where.push('g.event_id = ?'); params.push(eventId); }
             if (search) {
@@ -1140,17 +1175,18 @@ const server = http.createServer(async (req, res) => {
             if (/^\d{4}-\d{2}-\d{2}$/.test(dateTo)) { where.push('g.created_at <= ?'); params.push(`${dateTo} 23:59:59`); }
             const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
 
-            const rows = db.prepare(`
+            const baseSelectSql = `
                 SELECT g.*, e.code AS event_code, e.title AS event_title, e.status AS event_status,
                     (SELECT COUNT(*) FROM download_requests dr WHERE dr.generation_id=g.id AND dr.format='pdf') AS pdf_downloads,
                     (SELECT COUNT(*) FROM download_requests dr WHERE dr.generation_id=g.id AND dr.format='png') AS png_downloads
                 FROM certificate_generations g
                 INNER JOIN events e ON e.id = g.event_id
                 ${whereSql}
-                ORDER BY g.id DESC LIMIT 1000
-            `).all(...params);
+                ORDER BY ${orderSql}
+            `;
 
             if (fmt === 'csv') {
+                const rows = db.prepare(`${baseSelectSql} LIMIT 50000`).all(...params);
                 const header = ['ID', 'Tarih / Saat', 'Etkinlik', 'Belge No', 'Ad Soyad', 'IP Adresi', 'Tarayıcı', 'İşletim Sistemi', 'Cihaz', 'Konum', 'Saat Dilimi', 'Dil', 'Enlem', 'Boylam', 'PDF İndirme', 'PNG İndirme'].map(csvCell).join(';');
                 const lines = rows.map((r) => [
                     r.id, r.created_at, r.event_title, r.certificate_no, r.recipient_name, r.client_ip,
@@ -1167,16 +1203,40 @@ const server = http.createServer(async (req, res) => {
                 return;
             }
 
-            let totalPdf = 0, totalPng = 0;
-            const ips = new Set();
-            for (const r of rows) {
-                totalPdf += Number(r.pdf_downloads || 0);
-                totalPng += Number(r.png_downloads || 0);
-                if (r.client_ip) ips.add(r.client_ip);
-            }
+            const sumRow = db.prepare(`
+                SELECT
+                    COUNT(*) AS total_generations,
+                    COUNT(DISTINCT CASE WHEN g.client_ip IS NOT NULL AND g.client_ip != '' THEN g.client_ip END) AS unique_ips,
+                    COALESCE(SUM((SELECT COUNT(*) FROM download_requests dr WHERE dr.generation_id=g.id AND dr.format='pdf')), 0) AS total_pdf,
+                    COALESCE(SUM((SELECT COUNT(*) FROM download_requests dr WHERE dr.generation_id=g.id AND dr.format='png')), 0) AS total_png
+                FROM certificate_generations g
+                INNER JOIN events e ON e.id = g.event_id
+                ${whereSql}
+            `).get(...params) || {};
+
+            const total = Number(sumRow.total_generations || 0);
+            const totalPages = Math.max(1, Math.ceil(total / perPage));
+            if (page > totalPages) page = totalPages;
+            const offset = (page - 1) * perPage;
+
+            const rows = db.prepare(`${baseSelectSql} LIMIT ${perPage} OFFSET ${offset}`).all(...params);
             return sendJson(res, 200, {
                 success: true,
-                summary: { total_generations: rows.length, total_pdf: totalPdf, total_png: totalPng, unique_ips: ips.size },
+                summary: {
+                    total_generations: total,
+                    total_pdf: Number(sumRow.total_pdf || 0),
+                    total_png: Number(sumRow.total_png || 0),
+                    unique_ips: Number(sumRow.unique_ips || 0),
+                },
+                pagination: {
+                    page,
+                    per_page: perPage,
+                    total,
+                    total_pages: totalPages,
+                    from: total > 0 ? offset + 1 : 0,
+                    to: total > 0 ? Math.min(total, offset + rows.length) : 0,
+                },
+                sort: { sort_by: sortBy, sort_dir: sortDir },
                 records: rows,
             });
         }

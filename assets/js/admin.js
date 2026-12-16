@@ -12,6 +12,14 @@
         admins: [],
         currentAdmin: null,
         currentTemplateId: 0,
+        reports: {
+            page: 1,
+            perPage: 25,
+            sortBy: 'created_at',
+            sortDir: 'desc',
+            total: 0,
+            totalPages: 1,
+        },
         localFile: null,
         localFileBytes: null,
         localFileType: null,
@@ -571,7 +579,7 @@
         if (typeof modal.showModal === 'function') modal.showModal();
     }
 
-    function buildReportsQueryString() {
+    function buildReportsQueryString(includePagination = true) {
         const params = new URLSearchParams();
         const evId = $('repEventFilter')?.value || '';
         const q = ($('repSearchInput')?.value || '').trim();
@@ -581,20 +589,117 @@
         if (q) params.set('q', q);
         if (from) params.set('date_from', from);
         if (to) params.set('date_to', to);
+        params.set('sort_by', state.reports.sortBy);
+        params.set('sort_dir', state.reports.sortDir);
+        if (includePagination) {
+            params.set('page', String(state.reports.page));
+            params.set('per_page', String(state.reports.perPage));
+        }
         return params.toString();
+    }
+
+    function updateReportSortHeaders() {
+        document.querySelectorAll('.rep-sort-btn').forEach((btn) => {
+            const col = btn.dataset.repSort;
+            const active = col === state.reports.sortBy;
+            btn.classList.toggle('text-[#C4161C]', active);
+            const icon = btn.querySelector('.rep-sort-icon');
+            if (icon) {
+                icon.textContent = active ? (state.reports.sortDir === 'asc' ? '↑' : '↓') : '↕';
+                icon.classList.toggle('opacity-40', !active);
+            }
+        });
+    }
+
+    function renderReportsPagination(pg) {
+        const rangeEl = $('repRangeInfo');
+        const btnHost = $('repPageButtons');
+        if (!pg) return;
+
+        state.reports.page = pg.page || 1;
+        state.reports.total = pg.total || 0;
+        state.reports.totalPages = pg.total_pages || 1;
+
+        if (rangeEl) {
+            rangeEl.textContent = pg.total > 0
+                ? `Toplam ${pg.total} kayıttan ${pg.from}–${pg.to} arası gösteriliyor (Sayfa ${pg.page} / ${pg.total_pages})`
+                : 'Toplam 0 kayıt';
+        }
+        if (!btnHost) return;
+        btnHost.innerHTML = '';
+
+        const makeBtn = (label, targetPage, disabled, active = false) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = label;
+            b.disabled = disabled;
+            b.dataset.repPage = String(targetPage);
+            b.className = active
+                ? 'px-2.5 py-1 rounded-md font-bold bg-[#C4161C] text-white'
+                : 'px-2.5 py-1 rounded-md font-semibold border border-[#E4E4E5] bg-white text-[#414042] hover:bg-[#FDF1F1] hover:text-[#8E1014] disabled:opacity-40 disabled:pointer-events-none';
+            if (!disabled && !active) {
+                b.addEventListener('click', () => {
+                    state.reports.page = targetPage;
+                    loadReports();
+                });
+            }
+            return b;
+        };
+
+        const cur = pg.page;
+        const totalPages = pg.total_pages;
+        btnHost.appendChild(makeBtn('«', 1, cur <= 1));
+        btnHost.appendChild(makeBtn('‹ Önceki', Math.max(1, cur - 1), cur <= 1));
+
+        const pages = [];
+        const addP = (n) => { if (n >= 1 && n <= totalPages && !pages.includes(n)) pages.push(n); };
+        addP(1);
+        for (let p = cur - 2; p <= cur + 2; p++) addP(p);
+        addP(totalPages);
+        pages.sort((a, b) => a - b);
+
+        let last = 0;
+        pages.forEach((p) => {
+            if (last && p - last > 1) {
+                const dots = document.createElement('span');
+                dots.className = 'px-1 text-[#6E6F71]';
+                dots.textContent = '…';
+                btnHost.appendChild(dots);
+            }
+            btnHost.appendChild(makeBtn(String(p), p, false, p === cur));
+            last = p;
+        });
+
+        btnHost.appendChild(makeBtn('Sonraki ›', Math.min(totalPages, cur + 1), cur >= totalPages));
+        btnHost.appendChild(makeBtn('»', totalPages, cur >= totalPages));
     }
 
     async function loadReports() {
         const tbody = $('reportsTableBody');
         if (!tbody) return;
         try {
-            const qs = buildReportsQueryString();
+            updateReportSortHeaders();
+            const qs = buildReportsQueryString(true);
             const res = await window.GenctekConfig.apiRequest(`api/reports.php${qs ? '?' + qs : ''}`);
             const s = res.summary || { total_generations: 0, total_pdf: 0, total_png: 0, unique_ips: 0 };
             if ($('repTotalGenerations')) $('repTotalGenerations').textContent = String(s.total_generations);
             if ($('repTotalPdf')) $('repTotalPdf').textContent = String(s.total_pdf);
             if ($('repTotalPng')) $('repTotalPng').textContent = String(s.total_png);
             if ($('repUniqueIps')) $('repUniqueIps').textContent = String(s.unique_ips);
+
+            if (res.sort) {
+                state.reports.sortBy = res.sort.sort_by || state.reports.sortBy;
+                state.reports.sortDir = res.sort.sort_dir || state.reports.sortDir;
+                updateReportSortHeaders();
+            }
+            renderReportsPagination(res.pagination || {
+                page: 1,
+                per_page: state.reports.perPage,
+                total: (res.records || []).length,
+                total_pages: 1,
+                from: (res.records || []).length ? 1 : 0,
+                to: (res.records || []).length,
+            });
 
             const rows = res.records || [];
             tbody.innerHTML = '';
@@ -954,11 +1059,42 @@
             }
         });
 
-        // Raporlama filtre & CSV dışa aktarma
-        $('repApplyFilterBtn')?.addEventListener('click', loadReports);
-        $('repEventFilter')?.addEventListener('change', loadReports);
+        // Raporlama filtre, sıralama, sayfalama & CSV dışa aktarma
+        const applyReportFilters = () => {
+            state.reports.page = 1;
+            loadReports();
+        };
+        $('repApplyFilterBtn')?.addEventListener('click', applyReportFilters);
+        $('repEventFilter')?.addEventListener('change', applyReportFilters);
+        $('repDateFrom')?.addEventListener('change', applyReportFilters);
+        $('repDateTo')?.addEventListener('change', applyReportFilters);
+        $('repSearchInput')?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                applyReportFilters();
+            }
+        });
+        $('repPerPageSelect')?.addEventListener('change', (e) => {
+            state.reports.perPage = Number(e.target.value) || 25;
+            state.reports.page = 1;
+            loadReports();
+        });
+        document.querySelectorAll('.rep-sort-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const col = btn.dataset.repSort;
+                if (!col) return;
+                if (state.reports.sortBy === col) {
+                    state.reports.sortDir = state.reports.sortDir === 'asc' ? 'desc' : 'asc';
+                } else {
+                    state.reports.sortBy = col;
+                    state.reports.sortDir = (col === 'created_at' || col === 'downloads') ? 'desc' : 'asc';
+                }
+                state.reports.page = 1;
+                loadReports();
+            });
+        });
         $('repExportCsvBtn')?.addEventListener('click', () => {
-            const qs = buildReportsQueryString();
+            const qs = buildReportsQueryString(false);
             const url = `${window.GenctekConfig.appUrl}/api/reports.php?format=csv${qs ? '&' + qs : ''}`;
             window.location.href = url;
         });
