@@ -743,29 +743,7 @@ const server = http.createServer(async (req, res) => {
                 : `<p class="text-xs text-[#6E6F71] leading-relaxed">Bu alan kurumun onaylı KVKK aydınlatma metni için ayrılmıştır. Sertifika üretiminde ad soyad ve teknik işlem kayıtları (tarih-saat, IP, tarayıcı ve konum özeti) yalnızca kurumsal raporlama ve güvenlik amacıyla işlenir; e-posta, telefon veya T.C. kimlik numarası istenmez.</p>`;
 
             const bodyHtml = `
-            <section class="portal-hero py-12 lg:py-16">
-                <div class="max-w-[1200px] mx-auto px-4 sm:px-6 relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-                    <div class="lg:col-span-7 space-y-4">
-                        <p class="portal-eyebrow">${e(branding.institution_name)}</p>
-                        <h1 class="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold text-[#414042] leading-[1.15]">
-                            Dijital Sertifika <span class="portal-highlight text-[#C4161C]">Oluşturma ve Baskı</span> Merkezi
-                        </h1>
-                        <p class="text-[#555558] text-base sm:text-lg max-w-2xl">Yayımlanmış GençTek etkinlik ve eğitim programları için ad soyad bilginizi girerek <strong>tek sayfa A4 vektör PDF</strong> veya <strong>300 DPI PNG</strong> belgenizi anında oluşturabilirsiniz.</p>
-                    </div>
-                    <div class="lg:col-span-5">
-                        <div class="portal-panel p-6 space-y-4">
-                            <div class="flex items-center justify-between"><span class="portal-chip"><span class="w-2 h-2 rounded-full bg-[#C4161C]"></span>AKTİF SERTİFİKA PORTALI</span><span class="text-xs font-bold text-[#6E6F71]">300 DPI • A4</span></div>
-                            <div class="font-display text-lg font-bold text-[#414042]">Genç Bilişim Ekosistemi</div>
-                            <div class="grid grid-cols-3 gap-2 rounded-xl bg-[#F6F6F7] p-3 text-center">
-                                <div><div class="font-display text-sm font-extrabold text-[#C4161C]">Vektör PDF</div><div class="text-[11px] text-[#6E6F71]">Tek Sayfa A4</div></div>
-                                <div class="border-x border-[#E4E4E5]"><div class="font-display text-sm font-extrabold text-[#414042]">300 DPI PNG</div><div class="text-[11px] text-[#6E6F71]">Baskı Kalitesi</div></div>
-                                <div><div class="font-display text-sm font-extrabold text-[#C4161C]">Türkçe Font</div><div class="text-[11px] text-[#6E6F71]">Gömülü TTF</div></div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-            <section class="max-w-[1200px] mx-auto px-4 sm:px-6 py-10 space-y-6">
+            <section class="max-w-[1200px] mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-6">
                 <div id="eventStatusBanner" class="hidden rounded-xl p-5 border text-sm font-semibold"></div>
                 <div id="participantFormCard" class="portal-card p-6 sm:p-8 space-y-6">
                     <form id="participantGenerateForm" class="space-y-5" autocomplete="off">
